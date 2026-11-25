@@ -1,0 +1,5 @@
+2 NLP models, question as entry, tags as output
+
+First one as ML
+
+Second one as Deep Learning (BERT), fine tuning
