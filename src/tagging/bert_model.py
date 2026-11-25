@@ -151,10 +151,12 @@ class BertTagger:
         self.model.to(self.device)
         return self
 
-    def save(self, path: str | Path) -> None:
+    def save(self, path: str | Path, half: bool = False) -> None:
+        """Sauvegarde au format Hugging Face ; ``half`` stocke les poids en fp16 (taille divisée par 2)."""
         path = Path(path)
         path.mkdir(parents=True, exist_ok=True)
-        self.model.save_pretrained(path)
+        model = copy.deepcopy(self.model).half() if half else self.model
+        model.save_pretrained(path)
         self.tokenizer.save_pretrained(path)
 
     @classmethod
@@ -163,6 +165,7 @@ class BertTagger:
         obj.params = {"max_len": max_len}
         obj.device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
         obj.tokenizer = AutoTokenizer.from_pretrained(path)
-        obj.model = AutoModelForSequenceClassification.from_pretrained(path).to(obj.device)
+        # toujours recharger en fp32, même si les poids ont été stockés en fp16 (inférence CPU)
+        obj.model = AutoModelForSequenceClassification.from_pretrained(path, dtype=torch.float32).to(obj.device)
         obj.history = []
         return obj

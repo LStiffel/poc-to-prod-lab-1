@@ -22,3 +22,6 @@ bert:
   patience: 3
   seeds: [0, 1, 2]
 results_dir: results
+export:
+  dir: models
+  author: STIFFEL_Leopold

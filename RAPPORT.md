@@ -153,7 +153,38 @@ Avec 50 Tags, **16,5 % des Questions n'ont aucun Tag connu**. Elles sont exclues
   - Recalculer le Vocabulaire à chaque réentraînement.
 - **Améliorations prioritaires du Modèle.** L'entrée compte plus que le Modèle : ajouter le **corps de la Question** est le levier attendu le plus fort. Viennent ensuite les seuils par Tag et des modèles orientés code (`codebert`), hors périmètre de ce POC. BERT ne sera à réévaluer qu'avec plus de données et le corps des Questions.
 
-## 5. Reproduire
+## 5. Modèles livrés (`models/`)
+
+| Fichier | Contenu | Taille |
+|---|---|---|
+| `STIFFEL_Leopold_tfidf.joblib` | Modèle ML : `Pipeline` scikit-learn (TF-IDF mots 1–2 + caractères 2–5, Régression Logistique OvR, C = 10), rechargeable avec scikit-learn seul | 23 Mo |
+| `STIFFEL_Leopold_bert/` | Modèle DL : `bert-base-uncased` fine-tuné, format Hugging Face, poids stockés en fp16 | 210 Mo |
+| `STIFFEL_Leopold_metadata.json` | Vocabulaire de Tags (ordre des 50 sorties), seuils de décision, hyperparamètres | 4 Ko |
+
+- **BERT livré : la graine 2.** C'est la meilleure des 3 graines en validation (micro-F1 0,569), choisie sans regarder le test. Sur le test, elle obtient 0,535, ce qui en fait la moins bonne des trois et illustre le bruit entre graines évoqué plus haut.
+- Le stockage en fp16 divise la taille par deux **sans perte** : la micro-F1 de validation est identique (0,5689), et les poids sont rechargés en fp32 pour l'inférence.
+- Les Modèles sortent des probabilités par Tag. La règle de décision (seuil du JSON + au moins un Tag) s'applique ensuite.
+
+```bash
+python -m tagging.cli predict --question "How to parse JSON in Python?" --question "LINQ group by in C#"
+# {"question": "How to parse JSON in Python?", "tfidf": ["python"], "bert": ["python"]}
+# {"question": "LINQ group by in C#", "tfidf": ["c#", "linq"], "bert": ["c#", "linq"]}
+```
+
+Sans le paquet `tagging` :
+
+```python
+import json, joblib, numpy as np, torch
+from transformers import AutoModelForSequenceClassification, AutoTokenizer
+meta = json.load(open("models/STIFFEL_Leopold_metadata.json", encoding="utf-8"))
+tfidf = joblib.load("models/STIFFEL_Leopold_tfidf.joblib")
+proba = tfidf.predict_proba(["How to parse JSON in Python?"])          # (1, 50), même ordre que meta["vocabulary"]
+tok = AutoTokenizer.from_pretrained("models/STIFFEL_Leopold_bert")
+bert = AutoModelForSequenceClassification.from_pretrained("models/STIFFEL_Leopold_bert", dtype=torch.float32)
+proba = torch.sigmoid(bert(**tok(["How to parse JSON in Python?"], return_tensors="pt")).logits)
+```
+
+## 6. Reproduire
 
 ```bash
 python -m venv .venv && .venv/Scripts/activate
@@ -165,4 +196,5 @@ python -m tagging.cli baselines       # validation
 python -m tagging.cli tfidf           # grille + seuil (validation), sauvegarde du Modèle
 python -m tagging.cli bert            # réglage du learning rate + 3 graines (validation), ≈ 25 min sur RTX 4060
 python -m tagging.cli test            # évaluation finale (une seule fois ; refusée ensuite sans --force)
+python -m tagging.cli export          # Modèles livrables dans models/ (BERT de meilleure graine, fp16)
 ```

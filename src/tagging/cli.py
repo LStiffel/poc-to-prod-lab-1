@@ -6,6 +6,8 @@ Commandes, dans l'ordre :
   tfidf      grille TF-IDF sur la validation, sauvegarde du meilleur Modèle et de son seuil
   bert       réglage du learning rate (1re graine) puis 3 graines, sauvegarde + seuils
   test       évaluation finale sur le jeu de test (une seule fois)
+  export     Modèles livrables nommés (models/<auteur>_*), BERT en fp16
+  predict    Tagging de Questions : --question "..." (répétable)
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ import logging
 from dataclasses import dataclass
 from pathlib import Path
 
+import joblib
 import numpy as np
 import yaml
 
@@ -255,7 +258,73 @@ def cmd_test(cfg: dict, ds: Dataset, args) -> None:
     }, indent=2))
 
 
-COMMANDS = {"data": cmd_data, "baselines": cmd_baselines, "tfidf": cmd_tfidf, "bert": cmd_bert, "test": cmd_test}
+def _export_paths(cfg: dict) -> dict[str, Path]:
+    e = cfg["export"]
+    out = ROOT / e["dir"]
+    return {
+        "tfidf": out / f"{e['author']}_tfidf.joblib",
+        "bert": out / f"{e['author']}_bert",
+        "metadata": out / f"{e['author']}_metadata.json",
+    }
+
+
+def cmd_export(cfg: dict, ds: Dataset, args) -> None:
+    """Exporte les Modèles livrables : pipeline sklearn seul, BERT de meilleure graine (validation) en fp16."""
+    from tagging.bert_model import BertTagger
+    from tagging.tfidf_model import TfidfTagger
+
+    src, paths = models_dir(cfg), _export_paths(cfg)
+    paths["tfidf"].parent.mkdir(parents=True, exist_ok=True)
+    Xva, Yva = ds.part("val")
+
+    tfidf_meta = json.loads((src / "tfidf.json").read_text(encoding="utf-8"))
+    tfidf = TfidfTagger.load(src / "tfidf.joblib")
+    joblib.dump(tfidf.pipeline, paths["tfidf"])  # rechargeable avec scikit-learn seul
+
+    bert_meta = json.loads((src / "bert.json").read_text(encoding="utf-8"))
+    seed, seed_meta = max(bert_meta["seeds"].items(), key=lambda kv: kv[1]["val_micro_f1"])
+    BertTagger.load(src / f"bert_seed{seed}", max_len=cfg["bert"]["max_len"]).save(paths["bert"], half=True)
+
+    # contrôle : l'export fp16 rechargé donne la même micro-F1 de validation
+    exported = BertTagger.load(paths["bert"], max_len=cfg["bert"]["max_len"])
+    pred = decide(exported.predict_proba(Xva), seed_meta["threshold"])
+    fp16_f1 = tagging_metrics(Yva, pred, ds.vocabulary)["micro_f1"]
+    log.info("BERT graine %s : micro-F1 val fp32 %.4f, export fp16 %.4f", seed, seed_meta["val_micro_f1"], fp16_f1)
+
+    metadata = {
+        "vocabulary": ds.vocabulary,
+        "tfidf": {"file": paths["tfidf"].name, "threshold": tfidf_meta["threshold"], "params": tfidf_meta["params"],
+                  "val_micro_f1": tfidf_meta["val_micro_f1"]},
+        "bert": {"dir": paths["bert"].name, "threshold": seed_meta["threshold"], "seed": int(seed),
+                 "learning_rate": bert_meta["learning_rate"], "max_len": cfg["bert"]["max_len"],
+                 "val_micro_f1_fp32": seed_meta["val_micro_f1"], "val_micro_f1_fp16": fp16_f1},
+        "decision_rule": "Tags de probabilité >= threshold ; si aucun, le Tag le plus probable.",
+    }
+    paths["metadata"].write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
+    for p in paths.values():
+        print(p)
+
+
+def cmd_predict(cfg: dict, ds: Dataset | None, args) -> None:
+    """Tagging des Questions passées en argument, par les deux Modèles exportés."""
+    from tagging.bert_model import BertTagger
+
+    paths = _export_paths(cfg)
+    meta = json.loads(paths["metadata"].read_text(encoding="utf-8"))
+    vocab = meta["vocabulary"]
+    tfidf = joblib.load(paths["tfidf"])
+    bert = BertTagger.load(paths["bert"], max_len=meta["bert"]["max_len"], device="cpu")
+    to_tags = lambda row: [vocab[j] for j in np.flatnonzero(row)]
+    tfidf_pred = decide(tfidf.predict_proba(args.question), meta["tfidf"]["threshold"])
+    bert_pred = decide(bert.predict_proba(args.question), meta["bert"]["threshold"])
+    for q, t, b in zip(args.question, tfidf_pred, bert_pred):
+        print(json.dumps({"question": q, "tfidf": to_tags(t), "bert": to_tags(b)}, ensure_ascii=False))
+
+
+COMMANDS = {
+    "data": cmd_data, "baselines": cmd_baselines, "tfidf": cmd_tfidf, "bert": cmd_bert, "test": cmd_test,
+    "export": cmd_export, "predict": cmd_predict,
+}
 
 
 def main(argv=None) -> None:
@@ -263,11 +332,13 @@ def main(argv=None) -> None:
     parser.add_argument("command", choices=COMMANDS)
     parser.add_argument("--config", type=Path, default=ROOT / "configs" / "config.yaml")
     parser.add_argument("--force", action="store_true", help="test : autoriser une nouvelle évaluation sur le test")
+    parser.add_argument("--question", action="append", default=[], help="predict : Question à tagger (répétable)")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     logging.getLogger("transformers").setLevel(logging.ERROR)
     cfg = load_config(args.config)
-    COMMANDS[args.command](cfg, prepare(cfg), args)
+    ds = None if args.command == "predict" else prepare(cfg)
+    COMMANDS[args.command](cfg, ds, args)
 
 
 if __name__ == "__main__":

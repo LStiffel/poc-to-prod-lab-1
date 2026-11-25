@@ -5,3 +5,4 @@ __pycache__/
 results/models/
 results/*.pt
 *.egg-info/
+models/
