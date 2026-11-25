@@ -6,3 +6,4 @@ results/models/
 results/*.pt
 *.egg-info/
 models/
+*.zip
