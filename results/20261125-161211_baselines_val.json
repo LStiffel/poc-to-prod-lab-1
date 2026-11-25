@@ -1,0 +1,13 @@
+{
+  "split": "val",
+  "baselines": {
+    "frequency": {
+      "val_micro_f1": 0.14773869346733667,
+      "val_macro_f1": 0.009024281062844274
+    },
+    "keywords": {
+      "val_micro_f1": 0.47881640887693344,
+      "val_macro_f1": 0.4575292832567419
+    }
+  }
+}

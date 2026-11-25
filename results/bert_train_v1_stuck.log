@@ -1,0 +1,192 @@
+2026-11-25 16:13:49,877 INFO HTTP Request: GET https://huggingface.co/api/agent-harnesses "HTTP/1.1 200 OK"
+2026-11-25 16:13:50,010 INFO HTTP Request: GET https://huggingface.co/api/models/bert-base-uncased "HTTP/1.1 307 Temporary Redirect"
+2026-11-25 16:13:50,257 INFO HTTP Request: GET https://huggingface.co/api/models/google-bert/bert-base-uncased "HTTP/1.1 200 OK"
+2026-11-25 16:13:50,412 INFO HTTP Request: HEAD https://huggingface.co/bert-base-uncased/resolve/86b5e0934494bd15c9632b12f734a8a67f723594/config.json "HTTP/1.1 200 OK"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+2026-11-25 16:13:50,413 WARNING Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+2026-11-25 16:13:50,566 INFO HTTP Request: GET https://huggingface.co/bert-base-uncased/resolve/86b5e0934494bd15c9632b12f734a8a67f723594/config.json "HTTP/1.1 200 OK"
+C:\Users\leost\Documents\MDE\S9\From POC to Prod\Lab1\.venv\Lib\site-packages\huggingface_hub\file_download.py:149: UserWarning: `huggingface_hub` cache-system uses symlinks by default to efficiently store duplicated files but your machine does not support them in C:\Users\leost\.cache\huggingface\hub\models--bert-base-uncased. Caching files will still work but in a degraded version that might require more space on your disk. This warning can be disabled by setting the `HF_HUB_DISABLE_SYMLINKS_WARNING` environment variable. For more details, see https://huggingface.co/docs/huggingface_hub/how-to-cache#limitations.
+To support symlinks on Windows, you either need to activate Developer Mode or to run Python as an administrator. In order to activate developer mode, see this article: https://docs.microsoft.com/en-us/windows/apps/get-started/enable-your-device-for-development
+  warnings.warn(message)
+2026-11-25 16:13:50,794 INFO HTTP Request: HEAD https://huggingface.co/bert-base-uncased/resolve/86b5e0934494bd15c9632b12f734a8a67f723594/tokenizer_config.json "HTTP/1.1 200 OK"
+2026-11-25 16:13:50,944 INFO HTTP Request: GET https://huggingface.co/bert-base-uncased/resolve/86b5e0934494bd15c9632b12f734a8a67f723594/tokenizer_config.json "HTTP/1.1 200 OK"
+2026-11-25 16:13:51,141 INFO HTTP Request: GET https://huggingface.co/api/models/bert-base-uncased/tree/main/additional_chat_templates?recursive=false&expand=false "HTTP/1.1 307 Temporary Redirect"
+2026-11-25 16:13:51,299 INFO HTTP Request: GET https://huggingface.co/api/models/google-bert/bert-base-uncased/tree/main/additional_chat_templates?recursive=false&expand=false "HTTP/1.1 404 Not Found"
+2026-11-25 16:13:51,432 INFO HTTP Request: GET https://huggingface.co/api/models/bert-base-uncased/tree/main?recursive=true&expand=false "HTTP/1.1 307 Temporary Redirect"
+2026-11-25 16:13:51,620 INFO HTTP Request: GET https://huggingface.co/api/models/google-bert/bert-base-uncased/tree/main?recursive=true&expand=false "HTTP/1.1 200 OK"
+2026-11-25 16:13:51,764 INFO HTTP Request: HEAD https://huggingface.co/bert-base-uncased/resolve/86b5e0934494bd15c9632b12f734a8a67f723594/vocab.txt "HTTP/1.1 200 OK"
+2026-11-25 16:13:51,984 INFO HTTP Request: GET https://huggingface.co/bert-base-uncased/resolve/86b5e0934494bd15c9632b12f734a8a67f723594/vocab.txt "HTTP/1.1 200 OK"
+2026-11-25 16:13:52,430 INFO HTTP Request: HEAD https://huggingface.co/bert-base-uncased/resolve/86b5e0934494bd15c9632b12f734a8a67f723594/tokenizer.json "HTTP/1.1 200 OK"
+2026-11-25 16:13:53,066 INFO HTTP Request: GET https://huggingface.co/bert-base-uncased/resolve/86b5e0934494bd15c9632b12f734a8a67f723594/tokenizer.json "HTTP/1.1 200 OK"
+2026-11-25 16:13:53,600 INFO HTTP Request: HEAD https://huggingface.co/bert-base-uncased/resolve/86b5e0934494bd15c9632b12f734a8a67f723594/added_tokens.json "HTTP/1.1 404 Not Found"
+2026-11-25 16:13:53,776 INFO HTTP Request: HEAD https://huggingface.co/bert-base-uncased/resolve/86b5e0934494bd15c9632b12f734a8a67f723594/special_tokens_map.json "HTTP/1.1 404 Not Found"
+2026-11-25 16:13:53,923 INFO HTTP Request: HEAD https://huggingface.co/bert-base-uncased/resolve/86b5e0934494bd15c9632b12f734a8a67f723594/chat_template.jinja "HTTP/1.1 404 Not Found"
+2026-11-25 16:13:54,147 INFO HTTP Request: GET https://huggingface.co/api/models/bert-base-uncased "HTTP/1.1 307 Temporary Redirect"
+2026-11-25 16:13:54,295 INFO HTTP Request: GET https://huggingface.co/api/models/google-bert/bert-base-uncased "HTTP/1.1 200 OK"
+2026-11-25 16:13:56,920 INFO HTTP Request: HEAD https://huggingface.co/bert-base-uncased/resolve/86b5e0934494bd15c9632b12f734a8a67f723594/model.safetensors "HTTP/1.1 302 Found"
+C:\Users\leost\Documents\MDE\S9\From POC to Prod\Lab1\.venv\Lib\site-packages\huggingface_hub\file_download.py:149: UserWarning: `huggingface_hub` cache-system uses symlinks by default to efficiently store duplicated files but your machine does not support them in C:\Users\leost\.cache\huggingface\hub. Caching files will still work but in a degraded version that might require more space on your disk. This warning can be disabled by setting the `HF_HUB_DISABLE_SYMLINKS_WARNING` environment variable. For more details, see https://huggingface.co/docs/huggingface_hub/how-to-cache#limitations.
+To support symlinks on Windows, you either need to activate Developer Mode or to run Python as an administrator. In order to activate developer mode, see this article: https://docs.microsoft.com/en-us/windows/apps/get-started/enable-your-device-for-development
+  warnings.warn(message)
+2026-11-25 16:13:57,251 INFO HTTP Request: GET https://huggingface.co/api/models/google-bert/bert-base-uncased/xet-read-token/86b5e0934494bd15c9632b12f734a8a67f723594 "HTTP/1.1 200 OK"
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights:  10%|9         | 19/199 [00:00<00:01, 139.30it/s]Loading weights:  17%|#6        | 33/199 [00:00<00:01, 95.07it/s] Loading weights:  22%|##2       | 44/199 [00:00<00:02, 72.53it/s]Loading weights:  26%|##6       | 52/199 [00:00<00:02, 70.20it/s]Loading weights:  30%|###       | 60/199 [00:00<00:02, 61.53it/s]Loading weights: 100%|##########| 199/199 [00:00<00:00, 213.98it/s]
+[transformers] [1mBertForSequenceClassification LOAD REPORT[0m from: bert-base-uncased
+Key                                        | Status     | 
+-------------------------------------------+------------+-
+cls.predictions.bias                       | UNEXPECTED | 
+cls.predictions.transform.dense.bias       | UNEXPECTED | 
+cls.predictions.transform.LayerNorm.weight | UNEXPECTED | 
+cls.predictions.transform.dense.weight     | UNEXPECTED | 
+cls.seq_relationship.bias                  | UNEXPECTED | 
+cls.predictions.transform.LayerNorm.bias   | UNEXPECTED | 
+cls.seq_relationship.weight                | UNEXPECTED | 
+classifier.bias                            | MISSING    | 
+classifier.weight                          | MISSING    | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+- MISSING:	those params were newly initialized because missing from the checkpoint. Consider training on your downstream task.
+2026-11-25 16:16:24,499 INFO seed=0 {'epoch': 1, 'train_loss': 0.5384254301776644, 'val_micro_f1': 0.06487107113811415, 'val_threshold': 0.24}
+2026-11-25 16:16:47,096 INFO seed=0 {'epoch': 2, 'train_loss': 0.23696893376925382, 'val_micro_f1': 0.14330218068535824, 'val_threshold': 0.14}
+2026-11-25 16:17:09,867 INFO seed=0 {'epoch': 3, 'train_loss': 0.15743389756798656, 'val_micro_f1': 0.15654205607476634, 'val_threshold': 0.1}
+2026-11-25 16:17:31,865 INFO seed=0 {'epoch': 4, 'train_loss': 0.13768131688715005, 'val_micro_f1': 0.15654205607476634, 'val_threshold': 0.09}
+2026-11-25 16:17:56,726 INFO seed=0 {'epoch': 5, 'train_loss': 0.13063209012184102, 'val_micro_f1': 0.15654205607476634, 'val_threshold': 0.08}
+2026-11-25 16:17:58,743 INFO BERT lr=2e-05 seed=0 -> val micro-F1 0.1565
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]Writing model shards: 100%|##########| 1/1 [00:04<00:00,  4.15s/it]Writing model shards: 100%|##########| 1/1 [00:04<00:00,  4.16s/it]
+2026-11-25 16:18:03,318 INFO HTTP Request: GET https://huggingface.co/api/models/bert-base-uncased "HTTP/1.1 307 Temporary Redirect"
+2026-11-25 16:18:03,523 INFO HTTP Request: GET https://huggingface.co/api/models/google-bert/bert-base-uncased "HTTP/1.1 200 OK"
+2026-11-25 16:18:03,776 INFO HTTP Request: GET https://huggingface.co/api/models/bert-base-uncased/tree/main/additional_chat_templates?recursive=false&expand=false "HTTP/1.1 307 Temporary Redirect"
+2026-11-25 16:18:03,962 INFO HTTP Request: GET https://huggingface.co/api/models/google-bert/bert-base-uncased/tree/main/additional_chat_templates?recursive=false&expand=false "HTTP/1.1 404 Not Found"
+2026-11-25 16:18:04,142 INFO HTTP Request: GET https://huggingface.co/api/models/bert-base-uncased/tree/main?recursive=true&expand=false "HTTP/1.1 307 Temporary Redirect"
+2026-11-25 16:18:04,316 INFO HTTP Request: GET https://huggingface.co/api/models/google-bert/bert-base-uncased/tree/main?recursive=true&expand=false "HTTP/1.1 200 OK"
+2026-11-25 16:18:04,673 INFO HTTP Request: GET https://huggingface.co/api/models/bert-base-uncased "HTTP/1.1 307 Temporary Redirect"
+2026-11-25 16:18:04,853 INFO HTTP Request: GET https://huggingface.co/api/models/google-bert/bert-base-uncased "HTTP/1.1 200 OK"
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights:   6%|5         | 11/199 [00:00<00:02, 87.26it/s]Loading weights:  14%|#4        | 28/199 [00:00<00:01, 119.47it/s]Loading weights:  21%|##        | 41/199 [00:00<00:01, 121.75it/s]Loading weights:  39%|###8      | 77/199 [00:00<00:00, 200.57it/s]Loading weights:  49%|####9     | 98/199 [00:00<00:00, 182.07it/s]Loading weights: 100%|##########| 199/199 [00:00<00:00, 327.82it/s]
+[transformers] [1mBertForSequenceClassification LOAD REPORT[0m from: bert-base-uncased
+Key                                        | Status     | 
+-------------------------------------------+------------+-
+cls.predictions.bias                       | UNEXPECTED | 
+cls.predictions.transform.dense.bias       | UNEXPECTED | 
+cls.predictions.transform.LayerNorm.weight | UNEXPECTED | 
+cls.predictions.transform.dense.weight     | UNEXPECTED | 
+cls.seq_relationship.bias                  | UNEXPECTED | 
+cls.predictions.transform.LayerNorm.bias   | UNEXPECTED | 
+cls.seq_relationship.weight                | UNEXPECTED | 
+classifier.bias                            | MISSING    | 
+classifier.weight                          | MISSING    | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+- MISSING:	those params were newly initialized because missing from the checkpoint. Consider training on your downstream task.
+2026-11-25 16:18:28,812 INFO seed=0 {'epoch': 1, 'train_loss': 0.5005599637915179, 'val_micro_f1': 0.06545454545454546, 'val_threshold': 0.2}
+2026-11-25 16:18:51,325 INFO seed=0 {'epoch': 2, 'train_loss': 0.18700525187939337, 'val_micro_f1': 0.15130324221233313, 'val_threshold': 0.1}
+2026-11-25 16:19:14,527 INFO seed=0 {'epoch': 3, 'train_loss': 0.13670515018465978, 'val_micro_f1': 0.15654205607476634, 'val_threshold': 0.08}
+2026-11-25 16:19:41,765 INFO seed=0 {'epoch': 4, 'train_loss': 0.12747821337380222, 'val_micro_f1': 0.15654205607476634, 'val_threshold': 0.08}
+2026-11-25 16:20:04,448 INFO seed=0 {'epoch': 5, 'train_loss': 0.1245468251634942, 'val_micro_f1': 0.15722379603399433, 'val_threshold': 0.13}
+2026-11-25 16:20:30,348 INFO seed=0 {'epoch': 6, 'train_loss': 0.12305873471307363, 'val_micro_f1': 0.15923207227555053, 'val_threshold': 0.12}
+2026-11-25 16:20:55,143 INFO seed=0 {'epoch': 7, 'train_loss': 0.12195340759557721, 'val_micro_f1': 0.1671388101983003, 'val_threshold': 0.14}
+2026-11-25 16:21:20,314 INFO seed=0 {'epoch': 8, 'train_loss': 0.12083360009967703, 'val_micro_f1': 0.17591801878736124, 'val_threshold': 0.09}
+2026-11-25 16:21:39,626 INFO seed=0 {'epoch': 9, 'train_loss': 0.11995760941465429, 'val_micro_f1': 0.17925194071983064, 'val_threshold': 0.13}
+2026-11-25 16:21:59,063 INFO seed=0 {'epoch': 10, 'train_loss': 0.11938653682969028, 'val_micro_f1': 0.18312387791741472, 'val_threshold': 0.09}
+2026-11-25 16:22:01,389 INFO BERT lr=3e-05 seed=0 -> val micro-F1 0.1831
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]Writing model shards: 100%|##########| 1/1 [00:01<00:00,  1.20s/it]Writing model shards: 100%|##########| 1/1 [00:01<00:00,  1.20s/it]
+2026-11-25 16:22:03,060 INFO HTTP Request: GET https://huggingface.co/api/models/bert-base-uncased "HTTP/1.1 307 Temporary Redirect"
+2026-11-25 16:22:03,214 INFO HTTP Request: GET https://huggingface.co/api/models/google-bert/bert-base-uncased "HTTP/1.1 200 OK"
+2026-11-25 16:22:03,365 INFO HTTP Request: GET https://huggingface.co/api/models/bert-base-uncased/tree/main/additional_chat_templates?recursive=false&expand=false "HTTP/1.1 307 Temporary Redirect"
+2026-11-25 16:22:03,552 INFO HTTP Request: GET https://huggingface.co/api/models/google-bert/bert-base-uncased/tree/main/additional_chat_templates?recursive=false&expand=false "HTTP/1.1 404 Not Found"
+2026-11-25 16:22:03,709 INFO HTTP Request: GET https://huggingface.co/api/models/bert-base-uncased/tree/main?recursive=true&expand=false "HTTP/1.1 307 Temporary Redirect"
+2026-11-25 16:22:03,877 INFO HTTP Request: GET https://huggingface.co/api/models/google-bert/bert-base-uncased/tree/main?recursive=true&expand=false "HTTP/1.1 200 OK"
+2026-11-25 16:22:04,247 INFO HTTP Request: GET https://huggingface.co/api/models/bert-base-uncased "HTTP/1.1 307 Temporary Redirect"
+2026-11-25 16:22:04,469 INFO HTTP Request: GET https://huggingface.co/api/models/google-bert/bert-base-uncased "HTTP/1.1 200 OK"
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights:   7%|7         | 14/199 [00:00<00:01, 132.52it/s]Loading weights:  15%|#4        | 29/199 [00:00<00:01, 129.78it/s]Loading weights:  28%|##7       | 55/199 [00:00<00:00, 176.79it/s]Loading weights:  42%|####1     | 83/199 [00:00<00:00, 187.26it/s]Loading weights:  74%|#######3  | 147/199 [00:00<00:00, 310.17it/s]Loading weights:  90%|########9 | 179/199 [00:00<00:00, 299.14it/s]Loading weights: 100%|##########| 199/199 [00:00<00:00, 279.08it/s]
+[transformers] [1mBertForSequenceClassification LOAD REPORT[0m from: bert-base-uncased
+Key                                        | Status     | 
+-------------------------------------------+------------+-
+cls.predictions.bias                       | UNEXPECTED | 
+cls.predictions.transform.dense.bias       | UNEXPECTED | 
+cls.predictions.transform.LayerNorm.weight | UNEXPECTED | 
+cls.predictions.transform.dense.weight     | UNEXPECTED | 
+cls.seq_relationship.bias                  | UNEXPECTED | 
+cls.predictions.transform.LayerNorm.bias   | UNEXPECTED | 
+cls.seq_relationship.weight                | UNEXPECTED | 
+classifier.bias                            | MISSING    | 
+classifier.weight                          | MISSING    | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+- MISSING:	those params were newly initialized because missing from the checkpoint. Consider training on your downstream task.
+2026-11-25 16:22:30,517 INFO seed=0 {'epoch': 1, 'train_loss': 0.44541716862311564, 'val_micro_f1': 0.0876803551609323, 'val_threshold': 0.15}
+2026-11-25 16:22:55,635 INFO seed=0 {'epoch': 2, 'train_loss': 0.14691790629464418, 'val_micro_f1': 0.15654205607476634, 'val_threshold': 0.08}
+2026-11-25 16:23:17,391 INFO seed=0 {'epoch': 3, 'train_loss': 0.12561205781768456, 'val_micro_f1': 0.15654205607476634, 'val_threshold': 0.08}
+2026-11-25 16:23:29,486 INFO seed=0 {'epoch': 4, 'train_loss': 0.12270015094215349, 'val_micro_f1': 0.15654205607476634, 'val_threshold': 0.08}
+2026-11-25 16:23:30,498 INFO BERT lr=5e-05 seed=0 -> val micro-F1 0.1565
+2026-11-25 16:23:31,004 INFO HTTP Request: GET https://huggingface.co/api/models/bert-base-uncased "HTTP/1.1 307 Temporary Redirect"
+2026-11-25 16:23:31,135 INFO HTTP Request: GET https://huggingface.co/api/models/google-bert/bert-base-uncased "HTTP/1.1 200 OK"
+2026-11-25 16:23:31,333 INFO HTTP Request: GET https://huggingface.co/api/models/bert-base-uncased/tree/main/additional_chat_templates?recursive=false&expand=false "HTTP/1.1 307 Temporary Redirect"
+2026-11-25 16:23:31,497 INFO HTTP Request: GET https://huggingface.co/api/models/google-bert/bert-base-uncased/tree/main/additional_chat_templates?recursive=false&expand=false "HTTP/1.1 404 Not Found"
+2026-11-25 16:23:31,718 INFO HTTP Request: GET https://huggingface.co/api/models/bert-base-uncased/tree/main?recursive=true&expand=false "HTTP/1.1 307 Temporary Redirect"
+2026-11-25 16:23:31,894 INFO HTTP Request: GET https://huggingface.co/api/models/google-bert/bert-base-uncased/tree/main?recursive=true&expand=false "HTTP/1.1 200 OK"
+2026-11-25 16:23:32,124 INFO HTTP Request: GET https://huggingface.co/api/models/bert-base-uncased "HTTP/1.1 307 Temporary Redirect"
+2026-11-25 16:23:32,299 INFO HTTP Request: GET https://huggingface.co/api/models/google-bert/bert-base-uncased "HTTP/1.1 200 OK"
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights:  15%|#4        | 29/199 [00:00<00:00, 253.78it/s]Loading weights:  28%|##7       | 55/199 [00:00<00:00, 207.70it/s]Loading weights: 100%|##########| 199/199 [00:00<00:00, 584.43it/s]
+[transformers] [1mBertForSequenceClassification LOAD REPORT[0m from: bert-base-uncased
+Key                                        | Status     | 
+-------------------------------------------+------------+-
+cls.predictions.bias                       | UNEXPECTED | 
+cls.predictions.transform.dense.bias       | UNEXPECTED | 
+cls.predictions.transform.LayerNorm.weight | UNEXPECTED | 
+cls.predictions.transform.dense.weight     | UNEXPECTED | 
+cls.seq_relationship.bias                  | UNEXPECTED | 
+cls.predictions.transform.LayerNorm.bias   | UNEXPECTED | 
+cls.seq_relationship.weight                | UNEXPECTED | 
+classifier.bias                            | MISSING    | 
+classifier.weight                          | MISSING    | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+- MISSING:	those params were newly initialized because missing from the checkpoint. Consider training on your downstream task.
+2026-11-25 16:23:45,638 INFO seed=1 {'epoch': 1, 'train_loss': 0.5497940838070258, 'val_micro_f1': 0.10764872521246459, 'val_threshold': 0.32}
+2026-11-25 16:23:58,348 INFO seed=1 {'epoch': 2, 'train_loss': 0.19916011337510336, 'val_micro_f1': 0.1540803897685749, 'val_threshold': 0.11}
+2026-11-25 16:24:10,952 INFO seed=1 {'epoch': 3, 'train_loss': 0.14081288282992144, 'val_micro_f1': 0.15654205607476634, 'val_threshold': 0.09}
+2026-11-25 16:24:23,274 INFO seed=1 {'epoch': 4, 'train_loss': 0.12926222077285418, 'val_micro_f1': 0.15654205607476634, 'val_threshold': 0.08}
+2026-11-25 16:24:35,242 INFO seed=1 {'epoch': 5, 'train_loss': 0.12540314897150356, 'val_micro_f1': 0.15654205607476634, 'val_threshold': 0.08}
+2026-11-25 16:24:36,272 INFO BERT lr=3e-05 seed=1 -> val micro-F1 0.1565
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]Writing model shards: 100%|##########| 1/1 [00:00<00:00,  3.16it/s]Writing model shards: 100%|##########| 1/1 [00:00<00:00,  3.16it/s]
+2026-11-25 16:24:36,812 INFO HTTP Request: GET https://huggingface.co/api/models/bert-base-uncased "HTTP/1.1 307 Temporary Redirect"
+2026-11-25 16:24:36,943 INFO HTTP Request: GET https://huggingface.co/api/models/google-bert/bert-base-uncased "HTTP/1.1 200 OK"
+2026-11-25 16:24:37,093 INFO HTTP Request: GET https://huggingface.co/api/models/bert-base-uncased/tree/main/additional_chat_templates?recursive=false&expand=false "HTTP/1.1 307 Temporary Redirect"
+2026-11-25 16:24:37,246 INFO HTTP Request: GET https://huggingface.co/api/models/google-bert/bert-base-uncased/tree/main/additional_chat_templates?recursive=false&expand=false "HTTP/1.1 404 Not Found"
+2026-11-25 16:24:37,389 INFO HTTP Request: GET https://huggingface.co/api/models/bert-base-uncased/tree/main?recursive=true&expand=false "HTTP/1.1 307 Temporary Redirect"
+2026-11-25 16:24:37,554 INFO HTTP Request: GET https://huggingface.co/api/models/google-bert/bert-base-uncased/tree/main?recursive=true&expand=false "HTTP/1.1 200 OK"
+2026-11-25 16:24:37,753 INFO HTTP Request: GET https://huggingface.co/api/models/bert-base-uncased "HTTP/1.1 307 Temporary Redirect"
+2026-11-25 16:24:37,938 INFO HTTP Request: GET https://huggingface.co/api/models/google-bert/bert-base-uncased "HTTP/1.1 200 OK"
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights:  11%|#1        | 22/199 [00:00<00:00, 211.93it/s]Loading weights:  22%|##2       | 44/199 [00:00<00:00, 203.52it/s]Loading weights:  35%|###5      | 70/199 [00:00<00:00, 224.90it/s]Loading weights: 100%|##########| 199/199 [00:00<00:00, 543.95it/s]
+[transformers] [1mBertForSequenceClassification LOAD REPORT[0m from: bert-base-uncased
+Key                                        | Status     | 
+-------------------------------------------+------------+-
+cls.predictions.bias                       | UNEXPECTED | 
+cls.predictions.transform.dense.bias       | UNEXPECTED | 
+cls.predictions.transform.LayerNorm.weight | UNEXPECTED | 
+cls.predictions.transform.dense.weight     | UNEXPECTED | 
+cls.seq_relationship.bias                  | UNEXPECTED | 
+cls.predictions.transform.LayerNorm.bias   | UNEXPECTED | 
+cls.seq_relationship.weight                | UNEXPECTED | 
+classifier.bias                            | MISSING    | 
+classifier.weight                          | MISSING    | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+- MISSING:	those params were newly initialized because missing from the checkpoint. Consider training on your downstream task.
+2026-11-25 16:24:51,264 INFO seed=2 {'epoch': 1, 'train_loss': 0.5285682701557808, 'val_micro_f1': 0.12185007974481658, 'val_threshold': 0.25}
+2026-11-25 16:25:03,760 INFO seed=2 {'epoch': 2, 'train_loss': 0.18300398580846639, 'val_micro_f1': 0.15036940460669274, 'val_threshold': 0.11}
+2026-11-25 16:25:16,169 INFO seed=2 {'epoch': 3, 'train_loss': 0.13446407258999515, 'val_micro_f1': 0.15610927649354547, 'val_threshold': 0.07}
+2026-11-25 16:25:28,382 INFO seed=2 {'epoch': 4, 'train_loss': 0.12626562375883663, 'val_micro_f1': 0.15654205607476634, 'val_threshold': 0.08}
+2026-11-25 16:25:40,567 INFO seed=2 {'epoch': 5, 'train_loss': 0.12361076781435923, 'val_micro_f1': 0.16053748231966053, 'val_threshold': 0.07}
+2026-11-25 16:25:53,053 INFO seed=2 {'epoch': 6, 'train_loss': 0.1226467124501064, 'val_micro_f1': 0.16051473078225534, 'val_threshold': 0.07}
+2026-11-25 16:26:05,131 INFO seed=2 {'epoch': 7, 'train_loss': 0.1220139340399629, 'val_micro_f1': 0.16204537270435723, 'val_threshold': 0.07}
+2026-11-25 16:26:17,686 INFO seed=2 {'epoch': 8, 'train_loss': 0.12138565800289536, 'val_micro_f1': 0.16633399866932802, 'val_threshold': 0.12}
+2026-11-25 16:26:30,285 INFO seed=2 {'epoch': 9, 'train_loss': 0.12066449577198554, 'val_micro_f1': 0.17563739376770537, 'val_threshold': 0.13}
+2026-11-25 16:26:46,500 INFO seed=2 {'epoch': 10, 'train_loss': 0.12029048529336206, 'val_micro_f1': 0.17422096317280453, 'val_threshold': 0.14}
+2026-11-25 16:26:48,464 INFO BERT lr=3e-05 seed=2 -> val micro-F1 0.1756
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]Writing model shards: 100%|##########| 1/1 [00:01<00:00,  1.23s/it]Writing model shards: 100%|##########| 1/1 [00:01<00:00,  1.23s/it]
+2026-11-25 16:26:49,776 INFO BERT : {'learning_rate': 3e-05, 'seeds': {0: {'threshold': 0.09, 'val_micro_f1': 0.18312387791741472}, 1: {'threshold': 0.09, 'val_micro_f1': 0.15654205607476634}, 2: {'threshold': 0.13, 'val_micro_f1': 0.17563739376770537}}, 'val_micro_f1_mean': 0.17176777591996215, 'val_micro_f1_std': 0.011191626924752101}
+C:\Users\leost\Documents\MDE\S9\From POC to Prod\Lab1\results\20261125-162649_bert_val.json

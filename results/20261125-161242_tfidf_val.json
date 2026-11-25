@@ -1,0 +1,226 @@
+{
+  "split": "val",
+  "grid": [
+    {
+      "params": {
+        "word_ngrams": [
+          1,
+          1
+        ],
+        "use_char_ngrams": false,
+        "char_ngram_range": [
+          2,
+          5
+        ],
+        "C": 0.1
+      },
+      "threshold": 0.13,
+      "val_micro_f1": 0.2447089947089947,
+      "val_macro_f1": 0.06072269768024354
+    },
+    {
+      "params": {
+        "word_ngrams": [
+          1,
+          1
+        ],
+        "use_char_ngrams": false,
+        "char_ngram_range": [
+          2,
+          5
+        ],
+        "C": 1.0
+      },
+      "threshold": 0.16,
+      "val_micro_f1": 0.48253131179960446,
+      "val_macro_f1": 0.37179677694092733
+    },
+    {
+      "params": {
+        "word_ngrams": [
+          1,
+          1
+        ],
+        "use_char_ngrams": false,
+        "char_ngram_range": [
+          2,
+          5
+        ],
+        "C": 10.0
+      },
+      "threshold": 0.39,
+      "val_micro_f1": 0.5232636547538773,
+      "val_macro_f1": 0.47002185027203636
+    },
+    {
+      "params": {
+        "word_ngrams": [
+          1,
+          1
+        ],
+        "use_char_ngrams": true,
+        "char_ngram_range": [
+          2,
+          5
+        ],
+        "C": 0.1
+      },
+      "threshold": 0.14,
+      "val_micro_f1": 0.31688672689367614,
+      "val_macro_f1": 0.10376040402641244
+    },
+    {
+      "params": {
+        "word_ngrams": [
+          1,
+          1
+        ],
+        "use_char_ngrams": true,
+        "char_ngram_range": [
+          2,
+          5
+        ],
+        "C": 1.0
+      },
+      "threshold": 0.15,
+      "val_micro_f1": 0.5296343001261034,
+      "val_macro_f1": 0.44004658784860856
+    },
+    {
+      "params": {
+        "word_ngrams": [
+          1,
+          1
+        ],
+        "use_char_ngrams": true,
+        "char_ngram_range": [
+          2,
+          5
+        ],
+        "C": 10.0
+      },
+      "threshold": 0.21,
+      "val_micro_f1": 0.5387547649301143,
+      "val_macro_f1": 0.4897604766352793
+    },
+    {
+      "params": {
+        "word_ngrams": [
+          1,
+          2
+        ],
+        "use_char_ngrams": false,
+        "char_ngram_range": [
+          2,
+          5
+        ],
+        "C": 0.1
+      },
+      "threshold": 0.08,
+      "val_micro_f1": 0.217971851317214,
+      "val_macro_f1": 0.07581455807225178
+    },
+    {
+      "params": {
+        "word_ngrams": [
+          1,
+          2
+        ],
+        "use_char_ngrams": false,
+        "char_ngram_range": [
+          2,
+          5
+        ],
+        "C": 1.0
+      },
+      "threshold": 0.13,
+      "val_micro_f1": 0.44228274967574577,
+      "val_macro_f1": 0.2891779732868076
+    },
+    {
+      "params": {
+        "word_ngrams": [
+          1,
+          2
+        ],
+        "use_char_ngrams": false,
+        "char_ngram_range": [
+          2,
+          5
+        ],
+        "C": 10.0
+      },
+      "threshold": 0.44,
+      "val_micro_f1": 0.5113091158327622,
+      "val_macro_f1": 0.43718486796938244
+    },
+    {
+      "params": {
+        "word_ngrams": [
+          1,
+          2
+        ],
+        "use_char_ngrams": true,
+        "char_ngram_range": [
+          2,
+          5
+        ],
+        "C": 0.1
+      },
+      "threshold": 0.15,
+      "val_micro_f1": 0.2911392405063291,
+      "val_macro_f1": 0.08111952231722946
+    },
+    {
+      "params": {
+        "word_ngrams": [
+          1,
+          2
+        ],
+        "use_char_ngrams": true,
+        "char_ngram_range": [
+          2,
+          5
+        ],
+        "C": 1.0
+      },
+      "threshold": 0.15,
+      "val_micro_f1": 0.5208466966003849,
+      "val_macro_f1": 0.42573329651388697
+    },
+    {
+      "params": {
+        "word_ngrams": [
+          1,
+          2
+        ],
+        "use_char_ngrams": true,
+        "char_ngram_range": [
+          2,
+          5
+        ],
+        "C": 10.0
+      },
+      "threshold": 0.26,
+      "val_micro_f1": 0.5537244561634805,
+      "val_macro_f1": 0.4731332503205648
+    }
+  ],
+  "best": {
+    "params": {
+      "word_ngrams": [
+        1,
+        2
+      ],
+      "use_char_ngrams": true,
+      "char_ngram_range": [
+        2,
+        5
+      ],
+      "C": 10.0
+    },
+    "threshold": 0.26,
+    "val_micro_f1": 0.5537244561634805,
+    "val_macro_f1": 0.4731332503205648
+  }
+}

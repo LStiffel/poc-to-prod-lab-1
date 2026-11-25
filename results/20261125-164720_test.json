@@ -1,0 +1,593 @@
+{
+  "split": "test",
+  "data": {
+    "questions_after_cleaning": 4608,
+    "questions_kept": 3846,
+    "coverage": 0.8346354166666666,
+    "vocabulary_size": 50,
+    "split_sizes": {
+      "train": 2682,
+      "val": 578,
+      "test": 586
+    },
+    "mean_reference_tags": 1.4508580343213728
+  },
+  "baseline_frequency": {
+    "micro_f1": 0.14484126984126985,
+    "macro_f1": 0.00886043769803257,
+    "per_tag_f1": {
+      "c#": 0.229607250755287,
+      "php": 0.21341463414634146,
+      "java": 0.0,
+      "javascript": 0.0,
+      "iphone": 0.0,
+      "python": 0.0,
+      ".net": 0.0,
+      "asp.net": 0.0,
+      "jquery": 0.0,
+      "c++": 0.0,
+      "html": 0.0,
+      "mysql": 0.0,
+      "sql": 0.0,
+      "objective-c": 0.0,
+      "asp.net-mvc": 0.0,
+      "c": 0.0,
+      "ruby-on-rails": 0.0,
+      "css": 0.0,
+      "android": 0.0,
+      "sql-server": 0.0,
+      "wpf": 0.0,
+      "django": 0.0,
+      "ruby": 0.0,
+      "ajax": 0.0,
+      "vb.net": 0.0,
+      "xml": 0.0,
+      "regex": 0.0,
+      "database": 0.0,
+      "actionscript-3": 0.0,
+      "apache-flex": 0.0,
+      "multithreading": 0.0,
+      "string": 0.0,
+      "windows": 0.0,
+      "arrays": 0.0,
+      "xcode": 0.0,
+      "cocoa": 0.0,
+      "eclipse": 0.0,
+      "google-app-engine": 0.0,
+      "oop": 0.0,
+      "visual-studio": 0.0,
+      "linq": 0.0,
+      "performance": 0.0,
+      "image": 0.0,
+      "algorithm": 0.0,
+      "flash": 0.0,
+      "sql-server-2005": 0.0,
+      "linux": 0.0,
+      "perl": 0.0,
+      "visual-studio-2008": 0.0,
+      "winapi": 0.0
+    },
+    "latency_ms_cpu": 0.004800000169780105
+  },
+  "baseline_keywords": {
+    "micro_f1": 0.47536617842876167,
+    "macro_f1": 0.46171619826803384,
+    "per_tag_f1": {
+      "c#": 0.31728045325779036,
+      "php": 0.6138613861386139,
+      "java": 0.5405405405405406,
+      "javascript": 0.5172413793103449,
+      "iphone": 0.52,
+      "python": 0.6274509803921569,
+      ".net": 0.3404255319148936,
+      "asp.net": 0.5,
+      "jquery": 0.68,
+      "c++": 0.5853658536585366,
+      "html": 0.3684210526315789,
+      "mysql": 0.7441860465116279,
+      "sql": 0.5,
+      "objective-c": 0.5,
+      "asp.net-mvc": 0.45454545454545453,
+      "c": 0.41379310344827586,
+      "ruby-on-rails": 0.11764705882352941,
+      "css": 0.5714285714285714,
+      "android": 0.7272727272727273,
+      "sql-server": 0.47619047619047616,
+      "wpf": 0.631578947368421,
+      "django": 0.7777777777777778,
+      "ruby": 0.7368421052631579,
+      "ajax": 0.14285714285714285,
+      "vb.net": 0.36363636363636365,
+      "xml": 0.7142857142857143,
+      "regex": 0.5,
+      "database": 0.47058823529411764,
+      "actionscript-3": 0.0,
+      "apache-flex": 0.0,
+      "multithreading": 0.2222222222222222,
+      "string": 0.6956521739130435,
+      "windows": 0.0,
+      "arrays": 0.25,
+      "xcode": 0.25,
+      "cocoa": 0.5454545454545454,
+      "eclipse": 1.0,
+      "google-app-engine": 0.2857142857142857,
+      "oop": 0.2857142857142857,
+      "visual-studio": 0.5454545454545454,
+      "linq": 1.0,
+      "performance": 0.6666666666666666,
+      "image": 0.4444444444444444,
+      "algorithm": 0.2857142857142857,
+      "flash": 0.6,
+      "sql-server-2005": 0.0,
+      "linux": 0.3333333333333333,
+      "perl": 0.8888888888888888,
+      "visual-studio-2008": 0.3333333333333333,
+      "winapi": 0.0
+    },
+    "latency_ms_cpu": 0.15129999974305974
+  },
+  "tfidf": {
+    "micro_f1": 0.56608639587363,
+    "macro_f1": 0.5237452968333998,
+    "per_tag_f1": {
+      "c#": 0.4895833333333333,
+      "php": 0.6097560975609756,
+      "java": 0.6415094339622641,
+      "javascript": 0.5945945945945946,
+      "iphone": 0.7647058823529411,
+      "python": 0.5333333333333333,
+      ".net": 0.38095238095238093,
+      "asp.net": 0.49122807017543857,
+      "jquery": 0.6538461538461539,
+      "c++": 0.8076923076923077,
+      "html": 0.34615384615384615,
+      "mysql": 0.7272727272727273,
+      "sql": 0.5581395348837209,
+      "objective-c": 0.4444444444444444,
+      "asp.net-mvc": 0.5714285714285714,
+      "c": 0.36363636363636365,
+      "ruby-on-rails": 0.64,
+      "css": 0.5384615384615384,
+      "android": 0.7272727272727273,
+      "sql-server": 0.5925925925925926,
+      "wpf": 0.7,
+      "django": 0.7058823529411765,
+      "ruby": 0.7777777777777778,
+      "ajax": 0.15384615384615385,
+      "vb.net": 0.36363636363636365,
+      "xml": 0.7142857142857143,
+      "regex": 0.7142857142857143,
+      "database": 0.46153846153846156,
+      "actionscript-3": 0.5333333333333333,
+      "apache-flex": 0.8,
+      "multithreading": 0.4,
+      "string": 0.5333333333333333,
+      "windows": 0.3333333333333333,
+      "arrays": 0.5,
+      "xcode": 0.2222222222222222,
+      "cocoa": 0.4,
+      "eclipse": 1.0,
+      "google-app-engine": 0.5,
+      "oop": 0.2857142857142857,
+      "visual-studio": 0.6666666666666666,
+      "linq": 0.9090909090909091,
+      "performance": 0.6666666666666666,
+      "image": 0.2,
+      "algorithm": 0.2857142857142857,
+      "flash": 0.5,
+      "sql-server-2005": 0.0,
+      "linux": 0.3333333333333333,
+      "perl": 0.8,
+      "visual-studio-2008": 0.25,
+      "winapi": 0.0
+    },
+    "params": {
+      "word_ngrams": [
+        1,
+        2
+      ],
+      "use_char_ngrams": true,
+      "char_ngram_range": [
+        2,
+        5
+      ],
+      "C": 10.0
+    },
+    "threshold": 0.26,
+    "latency_ms_cpu": 35.74714999922435,
+    "errors": [
+      {
+        "question": "SQL Question ... should I use a Group By?",
+        "reference": [
+          "php",
+          "mysql",
+          "sql"
+        ],
+        "predicted": [
+          "sql"
+        ]
+      },
+      {
+        "question": "Javascript IE6/7/8 change input type",
+        "reference": [
+          "javascript",
+          "html"
+        ],
+        "predicted": [
+          "javascript"
+        ]
+      },
+      {
+        "question": "satchmo can't handle 500 error",
+        "reference": [
+          "django"
+        ],
+        "predicted": [
+          "python"
+        ]
+      },
+      {
+        "question": "Javascript/JQuery remove from tabindex",
+        "reference": [
+          "javascript",
+          "jquery",
+          "html"
+        ],
+        "predicted": [
+          "javascript",
+          "jquery"
+        ]
+      },
+      {
+        "question": "Extending BitMap class. will addChild() accept subClasses?",
+        "reference": [
+          "actionscript-3",
+          "flash"
+        ],
+        "predicted": [
+          "c#"
+        ]
+      },
+      {
+        "question": "Polarized shift of percentage values",
+        "reference": [
+          "actionscript-3"
+        ],
+        "predicted": [
+          "php"
+        ]
+      },
+      {
+        "question": "HTTPWebRequest, SSL end point validation and",
+        "reference": [
+          ".net"
+        ],
+        "predicted": [
+          "c#"
+        ]
+      },
+      {
+        "question": "Poor numpy.cross() performance",
+        "reference": [
+          "python",
+          "performance"
+        ],
+        "predicted": [
+          "performance"
+        ]
+      },
+      {
+        "question": "How Can I Order in an SQL Statement?",
+        "reference": [
+          "sql-server"
+        ],
+        "predicted": [
+          "sql"
+        ]
+      },
+      {
+        "question": "SQL Count(*) on multiple tables",
+        "reference": [
+          "sql"
+        ],
+        "predicted": [
+          "sql",
+          "sql-server"
+        ]
+      }
+    ]
+  },
+  "bert": {
+    "learning_rate": 5e-05,
+    "micro_f1_mean": 0.5509124586893372,
+    "micro_f1_std": 0.011301242137281673,
+    "macro_f1_mean": 0.4754880653091342,
+    "macro_f1_std": 0.01936134678936769,
+    "latency_ms_cpu": 65.19680000019434,
+    "latency_ms_gpu": 51.76395000034972,
+    "per_seed": {
+      "0": {
+        "micro_f1": 0.561941251596424,
+        "macro_f1": 0.49681677789576845,
+        "per_tag_f1": {
+          "c#": 0.5146198830409356,
+          "php": 0.7142857142857143,
+          "java": 0.6464646464646465,
+          "javascript": 0.5263157894736842,
+          "iphone": 0.7142857142857143,
+          "python": 0.5588235294117647,
+          ".net": 0.27692307692307694,
+          "asp.net": 0.5185185185185185,
+          "jquery": 0.6666666666666666,
+          "c++": 0.6349206349206349,
+          "html": 0.5,
+          "mysql": 0.782608695652174,
+          "sql": 0.56,
+          "objective-c": 0.5,
+          "asp.net-mvc": 0.5517241379310345,
+          "c": 0.4666666666666667,
+          "ruby-on-rails": 0.8148148148148148,
+          "css": 0.38461538461538464,
+          "android": 0.7272727272727273,
+          "sql-server": 0.5384615384615384,
+          "wpf": 0.5454545454545454,
+          "django": 0.7777777777777778,
+          "ruby": 0.8695652173913043,
+          "ajax": 0.15384615384615385,
+          "vb.net": 0.2857142857142857,
+          "xml": 0.625,
+          "regex": 0.42857142857142855,
+          "database": 0.2857142857142857,
+          "actionscript-3": 0.7,
+          "apache-flex": 0.875,
+          "multithreading": 0.42857142857142855,
+          "string": 0.2222222222222222,
+          "windows": 0.3333333333333333,
+          "arrays": 0.47058823529411764,
+          "xcode": 0.0,
+          "cocoa": 0.6153846153846154,
+          "eclipse": 0.9230769230769231,
+          "google-app-engine": 0.6666666666666666,
+          "oop": 0.0,
+          "visual-studio": 0.5454545454545454,
+          "linq": 0.9090909090909091,
+          "performance": 0.0,
+          "image": 0.18181818181818182,
+          "algorithm": 0.2,
+          "flash": 0.6666666666666666,
+          "sql-server-2005": 0.25,
+          "linux": 0.3333333333333333,
+          "perl": 0.75,
+          "visual-studio-2008": 0.2,
+          "winapi": 0.0
+        },
+        "threshold": 0.4,
+        "errors": [
+          {
+            "question": "Flex unable to see mask",
+            "reference": [
+              "apache-flex"
+            ],
+            "predicted": [
+              "actionscript-3",
+              "apache-flex"
+            ]
+          },
+          {
+            "question": "SQL Question ... should I use a Group By?",
+            "reference": [
+              "php",
+              "mysql",
+              "sql"
+            ],
+            "predicted": [
+              "sql"
+            ]
+          },
+          {
+            "question": "Why OpenCV's `cvCreateCameraCapture` and `cvCreateFileCapture` do not work?",
+            "reference": [
+              "c++"
+            ],
+            "predicted": [
+              "iphone"
+            ]
+          },
+          {
+            "question": "Javascript IE6/7/8 change input type",
+            "reference": [
+              "javascript",
+              "html"
+            ],
+            "predicted": [
+              "javascript"
+            ]
+          },
+          {
+            "question": "satchmo can't handle 500 error",
+            "reference": [
+              "django"
+            ],
+            "predicted": [
+              "c"
+            ]
+          },
+          {
+            "question": "Flash not connecting via open-socket, security issue",
+            "reference": [
+              "flash"
+            ],
+            "predicted": [
+              "actionscript-3",
+              "flash"
+            ]
+          },
+          {
+            "question": "Javascript/JQuery remove from tabindex",
+            "reference": [
+              "javascript",
+              "jquery",
+              "html"
+            ],
+            "predicted": [
+              "javascript",
+              "jquery"
+            ]
+          },
+          {
+            "question": "Extending BitMap class. will addChild() accept subClasses?",
+            "reference": [
+              "actionscript-3",
+              "flash"
+            ],
+            "predicted": [
+              "c#",
+              "java"
+            ]
+          },
+          {
+            "question": "Polarized shift of percentage values",
+            "reference": [
+              "actionscript-3"
+            ],
+            "predicted": [
+              "c#"
+            ]
+          },
+          {
+            "question": "Linking an external CSS stylesheet to HTML",
+            "reference": [
+              "html",
+              "css"
+            ],
+            "predicted": [
+              "html"
+            ]
+          }
+        ],
+        "latency_ms_cpu": 65.19680000019434,
+        "latency_ms_gpu": 51.76395000034972
+      },
+      "1": {
+        "micro_f1": 0.5554156171284634,
+        "macro_f1": 0.4796933807941315,
+        "per_tag_f1": {
+          "c#": 0.5454545454545454,
+          "php": 0.6808510638297872,
+          "java": 0.64,
+          "javascript": 0.5060240963855421,
+          "iphone": 0.746268656716418,
+          "python": 0.5405405405405406,
+          ".net": 0.25396825396825395,
+          "asp.net": 0.4827586206896552,
+          "jquery": 0.7037037037037037,
+          "c++": 0.6060606060606061,
+          "html": 0.4583333333333333,
+          "mysql": 0.723404255319149,
+          "sql": 0.6363636363636364,
+          "objective-c": 0.5,
+          "asp.net-mvc": 0.5806451612903226,
+          "c": 0.5,
+          "ruby-on-rails": 0.7333333333333333,
+          "css": 0.5,
+          "android": 0.6666666666666666,
+          "sql-server": 0.47058823529411764,
+          "wpf": 0.6666666666666666,
+          "django": 0.7777777777777778,
+          "ruby": 0.8421052631578947,
+          "ajax": 0.15384615384615385,
+          "vb.net": 0.36363636363636365,
+          "xml": 0.75,
+          "regex": 0.42857142857142855,
+          "database": 0.14285714285714285,
+          "actionscript-3": 0.5555555555555556,
+          "apache-flex": 0.75,
+          "multithreading": 0.3076923076923077,
+          "string": 0.14285714285714285,
+          "windows": 0.26666666666666666,
+          "arrays": 0.2857142857142857,
+          "xcode": 0.25,
+          "cocoa": 0.6666666666666666,
+          "eclipse": 0.9333333333333333,
+          "google-app-engine": 0.6,
+          "oop": 0.0,
+          "visual-studio": 0.6666666666666666,
+          "linq": 0.9090909090909091,
+          "performance": 0.0,
+          "image": 0.0,
+          "algorithm": 0.0,
+          "flash": 0.6,
+          "sql-server-2005": 0.0,
+          "linux": 0.25,
+          "perl": 0.8,
+          "visual-studio-2008": 0.4,
+          "winapi": 0.0
+        },
+        "threshold": 0.38
+      },
+      "2": {
+        "micro_f1": 0.5353805073431241,
+        "macro_f1": 0.44995403723750266,
+        "per_tag_f1": {
+          "c#": 0.5093167701863354,
+          "php": 0.6176470588235294,
+          "java": 0.6391752577319587,
+          "javascript": 0.5714285714285714,
+          "iphone": 0.7428571428571429,
+          "python": 0.6557377049180327,
+          ".net": 0.2962962962962963,
+          "asp.net": 0.4473684210526316,
+          "jquery": 0.6153846153846154,
+          "c++": 0.5714285714285714,
+          "html": 0.4,
+          "mysql": 0.7727272727272727,
+          "sql": 0.5365853658536586,
+          "objective-c": 0.4444444444444444,
+          "asp.net-mvc": 0.5517241379310345,
+          "c": 0.4444444444444444,
+          "ruby-on-rails": 0.7142857142857143,
+          "css": 0.4827586206896552,
+          "android": 0.72,
+          "sql-server": 0.34782608695652173,
+          "wpf": 0.5217391304347826,
+          "django": 0.7368421052631579,
+          "ruby": 0.8421052631578947,
+          "ajax": 0.15384615384615385,
+          "vb.net": 0.36363636363636365,
+          "xml": 0.625,
+          "regex": 0.36363636363636365,
+          "database": 0.3076923076923077,
+          "actionscript-3": 0.18181818181818182,
+          "apache-flex": 0.875,
+          "multithreading": 0.0,
+          "string": 0.3333333333333333,
+          "windows": 0.3333333333333333,
+          "arrays": 0.36363636363636365,
+          "xcode": 0.2,
+          "cocoa": 0.4,
+          "eclipse": 1.0,
+          "google-app-engine": 0.5,
+          "oop": 0.0,
+          "visual-studio": 0.6,
+          "linq": 0.9090909090909091,
+          "performance": 0.0,
+          "image": 0.0,
+          "algorithm": 0.0,
+          "flash": 0.5,
+          "sql-server-2005": 0.0,
+          "linux": 0.3333333333333333,
+          "perl": 0.75,
+          "visual-studio-2008": 0.2222222222222222,
+          "winapi": 0.0
+        },
+        "threshold": 0.61
+      }
+    }
+  },
+  "success_criteria": {
+    "tfidf_beats_best_baseline_by_10pts": false,
+    "bert_beats_tfidf_by_5pts": false,
+    "tfidf_latency_under_100ms_cpu": true,
+    "bert_latency_under_100ms_cpu": true
+  }
+}
