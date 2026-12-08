@@ -1,0 +1,126 @@
+# POC to Prod — Lab 1 : Tagging de Questions Stack Overflow
+
+Deux modèles NLP qui prennent le titre d'une Question Stack Overflow et prédisent ses Tags, parmi les 50 Tags les plus fréquents :
+
+- **ML** : TF-IDF (mots 1–2 + caractères 2–5) + Régression Logistique One-vs-Rest (scikit-learn)
+- **DL** : `bert-base-uncased` fine-tuné (Hugging Face Transformers)
+
+| Modèle (jeu de test, 586 Questions) | micro-F1 | macro-F1 | latence CPU / Question |
+|---|---|---|---|
+| Baseline mots-clés | 0,475 | 0,462 | 0,15 ms |
+| **TF-IDF + LR** | **0,566** | **0,524** | 36 ms |
+| BERT (3 graines) | 0,551 ± 0,014 | 0,475 ± 0,024 | 65 ms |
+
+La démarche, l'analyse des résultats et la proposition de passage en production sont détaillées dans [RAPPORT.md](RAPPORT.md). Le cadrage est dans [SPEC.md](SPEC.md) et le vocabulaire dans [GLOSSARY.md](GLOSSARY.md).
+
+## 1. Installation
+
+Python ≥ 3.11.
+
+```bash
+git clone https://github.com/LStiffel/poc-to-prod-lab-1.git
+cd poc-to-prod-lab-1
+python -m venv .venv
+.venv/Scripts/activate            # Windows ; sous Linux/macOS : source .venv/bin/activate
+pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cu126
+pip install -e .
+```
+
+`requirements.txt` épingle PyTorch en build CUDA 12.6. Sans GPU NVIDIA, installer d'abord PyTorch CPU (`pip install torch --index-url https://download.pytorch.org/whl/cpu`), puis les autres dépendances en retirant la ligne `torch` de `requirements.txt`. L'inférence (`predict`) tourne sur CPU.
+
+## 2. Obtenir les modèles
+
+Les modèles ne sont pas versionnés dans git (`models/` est dans `.gitignore`, BERT pèse 210 Mo). Deux façons de les avoir :
+
+### Option A : télécharger les modèles entraînés
+
+Ils sont publiés dans la release [v1.0](https://github.com/LStiffel/poc-to-prod-lab-1/releases/tag/v1.0). Décompresser l'archive à la racine du repo :
+
+```bash
+curl -L -o models.zip https://github.com/LStiffel/poc-to-prod-lab-1/releases/download/v1.0/models.zip
+unzip models.zip                  # Windows PowerShell : Expand-Archive models.zip -DestinationPath .
+```
+
+On obtient :
+
+| Fichier | Contenu | Taille |
+|---|---|---|
+| `models/STIFFEL_Leopold_tfidf.joblib` | `Pipeline` scikit-learn TF-IDF + Régression Logistique, rechargeable avec scikit-learn seul | 23 Mo |
+| `models/STIFFEL_Leopold_bert/` | BERT fine-tuné, format Hugging Face, poids en fp16 (rechargés en fp32) | 210 Mo |
+| `models/STIFFEL_Leopold_metadata.json` | Vocabulaire des 50 Tags (ordre des sorties), seuils de décision, hyperparamètres | 4 Ko |
+
+### Option B : réentraîner
+
+Les données (`data/stackoverflow_posts.csv`) sont dans le repo. Les commandes s'enchaînent dans cet ordre ; les hyperparamètres sont dans [configs/config.yaml](configs/config.yaml).
+
+```bash
+python -m tagging.cli data        # statistiques du corpus après nettoyage et découpage
+python -m tagging.cli baselines   # Baselines sur la validation
+python -m tagging.cli tfidf       # grille TF-IDF + réglage du seuil (validation)
+python -m tagging.cli bert        # learning rate + 3 graines (validation), ≈ 25 min sur RTX 4060 ; GPU conseillé
+python -m tagging.cli test        # évaluation finale sur le test (une seule fois, sinon --force)
+python -m tagging.cli export      # écrit les modèles livrables dans models/
+```
+
+Les modèles intermédiaires vont dans `results/models/`, les scores dans `results/*.json`. `export` garde la graine BERT la meilleure en validation et vérifie que l'export fp16 donne la même micro-F1.
+
+## 3. Tester les modèles
+
+### Prédire des Tags
+
+```bash
+python -m tagging.cli predict --question "How to parse JSON in Python?" --question "LINQ group by in C#"
+```
+
+```
+{"question": "How to parse JSON in Python?", "tfidf": ["python"], "bert": ["python"]}
+{"question": "LINQ group by in C#", "tfidf": ["c#", "linq"], "bert": ["c#", "linq"]}
+```
+
+Règle de décision commune : on garde les Tags dont la probabilité dépasse le seuil du JSON de métadonnées ; si aucun ne le dépasse, on garde le Tag le plus probable.
+
+### Sans le paquet `tagging`
+
+```python
+import json, joblib, numpy as np, torch
+from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+meta = json.load(open("models/STIFFEL_Leopold_metadata.json", encoding="utf-8"))
+vocab = meta["vocabulary"]
+questions = ["How to parse JSON in Python?"]
+
+def decide(proba, threshold):
+    keep = proba >= threshold
+    keep[np.arange(len(proba)), proba.argmax(1)] = True   # au moins un Tag
+    return [[vocab[j] for j in np.flatnonzero(row)] for row in keep]
+
+tfidf = joblib.load("models/STIFFEL_Leopold_tfidf.joblib")
+print(decide(tfidf.predict_proba(questions), meta["tfidf"]["threshold"]))
+
+tok = AutoTokenizer.from_pretrained("models/STIFFEL_Leopold_bert")
+bert = AutoModelForSequenceClassification.from_pretrained("models/STIFFEL_Leopold_bert", dtype=torch.float32).eval()
+with torch.no_grad():
+    enc = tok(questions, truncation=True, max_length=meta["bert"]["max_len"], padding=True, return_tensors="pt")
+    proba = torch.sigmoid(bert(**enc).logits).numpy()
+print(decide(proba, meta["bert"]["threshold"]))
+```
+
+### Tests unitaires
+
+```bash
+pytest
+```
+
+Ils couvrent le découpage des données, la règle de décision et les métriques.
+
+## Structure
+
+```
+configs/config.yaml   hyperparamètres, découpage, chemins
+data/                 corpus Stack Overflow (titres + Tags)
+notebooks/            exploration des données
+src/tagging/          code : données, Baselines, TF-IDF, BERT, décision, évaluation, CLI
+tests/                tests unitaires
+results/              scores de validation et de test (JSON), logs d'entraînement
+models/               modèles exportés (non versionné, voir « Obtenir les modèles »)
+```
