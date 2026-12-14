@@ -41,13 +41,15 @@
   .tag.tfidf { color: var(--tfidf); border-color: color-mix(in srgb, var(--tfidf) 35%, #fff); background: color-mix(in srgb, var(--tfidf) 7%, #fff); }
   .tag.bert  { color: var(--bert);  border-color: color-mix(in srgb, var(--bert) 35%, #fff);  background: color-mix(in srgb, var(--bert) 7%, #fff); }
   .tag.both  { color: var(--both);  border-color: color-mix(in srgb, var(--both) 35%, #fff);  background: color-mix(in srgb, var(--both) 8%, #fff); }
+  .no-bert .col-bert, .no-bert .legend-bert { display: none; }
+  .note { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
   .empty { color: var(--muted); text-align: center; padding: 30px; }
   footer { margin-top: 24px; font-size: 13px; color: var(--muted); }
   footer a { color: inherit; }
 </style>
 </head>
 <body>
-<main>
+<main id="main">
   <h1>Tagging de Questions <span>Stack Overflow</span></h1>
   <p class="sub">Prédit les Tags d'une Question parmi les 50 plus fréquents, avec les deux Modèles : TF-IDF + Régression Logistique et BERT fine-tuné.</p>
 
@@ -63,14 +65,15 @@
   </form>
 
   <div class="legend">
-    <span><i style="background:var(--both)"></i>prédit par les deux Modèles</span>
-    <span><i style="background:var(--tfidf)"></i>TF-IDF seul</span>
-    <span><i style="background:var(--bert)"></i>BERT seul</span>
+    <span class="legend-bert"><i style="background:var(--both)"></i>prédit par les deux Modèles</span>
+    <span class="legend-bert"><i style="background:var(--tfidf)"></i>TF-IDF seul</span>
+    <span class="legend-bert"><i style="background:var(--bert)"></i>BERT seul</span>
   </div>
   <table>
-    <thead><tr><th>Question</th><th>TF-IDF + LR <span class="hint">(recommandé)</span></th><th>BERT</th></tr></thead>
+    <thead><tr><th>Question</th><th>TF-IDF + LR <span class="hint">(recommandé)</span></th><th class="col-bert">BERT</th></tr></thead>
     <tbody id="results"><tr><td colspan="3" class="empty">Les prédictions apparaîtront ici.</td></tr></tbody>
   </table>
+  <p class="note" id="no-bert-note" hidden>BERT n'est pas servi sur ce déploiement (limite mémoire) : seul TF-IDF + LR, le Modèle recommandé, répond.</p>
 
   <footer>API : <code>POST /predict/single</code>, <code>POST /predict/batch</code> — <a href="/docs">documentation interactive</a></footer>
 </main>
@@ -106,6 +109,7 @@ function setStatus(msg, isErr = false) { statusEl.textContent = msg; statusEl.cl
 
 function tagCell(tags, other, kind) {
   const td = document.createElement("td");
+  if (kind === "bert") td.className = "col-bert";
   for (const t of tags) {
     const s = document.createElement("span");
     s.className = "tag " + (other.includes(t) ? "both" : kind);
@@ -116,12 +120,15 @@ function tagCell(tags, other, kind) {
 }
 
 function render(predictions) {
+  const noBert = predictions.every((p) => p.bert === null);
+  $("main").classList.toggle("no-bert", noBert);
+  $("no-bert-note").hidden = !noBert;
   tbody.replaceChildren();
   for (const p of predictions) {
     const tr = document.createElement("tr");
     const q = document.createElement("td");
     q.className = "q"; q.textContent = p.question;
-    tr.append(q, tagCell(p.tfidf, p.bert, "tfidf"), tagCell(p.bert, p.tfidf, "bert"));
+    tr.append(q, tagCell(p.tfidf, p.bert ?? [], "tfidf"), tagCell(p.bert ?? [], p.tfidf, "bert"));
     tbody.appendChild(tr);
   }
 }

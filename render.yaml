@@ -1,0 +1,15 @@
+# Blueprint Render : API de Tagging + frontend, TF-IDF seul (BERT ne tient pas dans les 512 Mo de l'offre Free).
+services:
+  - type: web
+    name: stackoverflow-tagging
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-deploy.txt && pip install --no-deps -e . && python scripts/fetch_models.py
+    startCommand: uvicorn tagging.api:app --app-dir src --host 0.0.0.0 --port $PORT
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: TAGGING_BERT
+        value: "0"

@@ -1,0 +1,10 @@
+# Dépendances de l'API servie sans BERT (TAGGING_BERT=0), pour le déploiement sur Render.
+# Pas de PyTorch ni de Transformers : l'image reste légère et tient dans 512 Mo de RAM.
+# Versions alignées sur requirements.txt (scikit-learn doit être celui qui a écrit le .joblib).
+fastapi==0.165.2
+uvicorn==0.56.0
+joblib==1.6.0
+numpy==2.5.5
+scikit-learn==1.9.1
+scipy==1.18.1
+PyYAML==6.0.4

@@ -2,12 +2,15 @@
 
 Routes :
   GET  /                                              -> Frontend (page HTML qui appelle les deux routes ci-dessous)
-  POST /predict/single  {"question": "..."}           -> {"question", "tfidf": [Tags], "bert": [Tags]}
+  POST /predict/single  {"question": "..."}           -> {"question", "tfidf": [Tags], "bert": [Tags] ou null}
   POST /predict/batch   {"questions": ["...", ...]}   -> {"predictions": [...]}, dans l'ordre reçu
 
 Les Modèles exportés sont chargés une fois au démarrage. Par défaut, le fichier de métadonnées
 est celui de ``configs/config.yaml`` (``models/<auteur>_metadata.json``) ; la variable
 d'environnement ``TAGGING_METADATA`` permet d'en donner un autre.
+
+``TAGGING_BERT=0`` ne sert que TF-IDF : BERT n'est pas chargé et le champ ``bert`` vaut ``null``
+(déploiement sur Render Free, 512 Mo de RAM).
 """
 
 from __future__ import annotations
@@ -45,7 +48,7 @@ class BatchRequest(BaseModel):
 class Prediction(BaseModel):
     question: str
     tfidf: list[str] = Field(description="Tags prédits par TF-IDF + Régression Logistique (Modèle recommandé)")
-    bert: list[str] = Field(description="Tags prédits par BERT fine-tuné")
+    bert: list[str] | None = Field(description="Tags prédits par BERT fine-tuné ; null si BERT n'est pas servi (TAGGING_BERT=0)")
 
 
 class BatchResponse(BaseModel):
@@ -59,7 +62,13 @@ def default_metadata_path() -> Path:
     return ROOT / cfg["export"]["dir"] / f"{cfg['export']['author']}_metadata.json"
 
 
-def create_app(load_predictor: Callable[[], Predictor] = lambda: Predictor(default_metadata_path())) -> FastAPI:
+def bert_enabled() -> bool:
+    return os.environ.get("TAGGING_BERT", "1") != "0"
+
+
+def create_app(
+    load_predictor: Callable[[], Predictor] = lambda: Predictor(default_metadata_path(), use_bert=bert_enabled()),
+) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.predictor = load_predictor()

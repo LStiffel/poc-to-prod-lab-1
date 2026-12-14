@@ -77,3 +77,24 @@ def test_root_serves_the_frontend(client):
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("text/html")
     assert "/predict/batch" in r.text and "/predict/single" in r.text
+
+
+def test_bert_is_null_when_not_served():
+    class TfidfOnly(FakePredictor):
+        def predict(self, questions):
+            return [{**p, "bert": None} for p in super().predict(questions)]
+
+    with TestClient(create_app(TfidfOnly)) as c:
+        r = c.post("/predict/single", json={"question": "python lists"})
+    assert r.status_code == 200
+    assert r.json() == {"question": "python lists", "tfidf": ["python"], "bert": None}
+
+
+@pytest.mark.skipif(not default_metadata_path().exists(), reason="Modèles exportés absents (python -m tagging.cli export)")
+def test_tfidf_only_predictor_does_not_load_bert():
+    from tagging.predictor import Predictor
+
+    pred = Predictor(default_metadata_path(), use_bert=False)
+    assert pred.bert is None
+    [p] = pred.predict(["How do I parse JSON in Python?"])
+    assert "python" in p["tfidf"] and p["bert"] is None

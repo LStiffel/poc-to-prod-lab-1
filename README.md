@@ -141,6 +141,26 @@ pytest
 
 Ils couvrent le découpage des données, la règle de décision, les métriques, les checkpoints BERT et l'API.
 
+## 4. Déploiement sur Render
+
+L'API et son frontend sont déployés sur [Render](https://render.com) (offre Free) par le blueprint [render.yaml](render.yaml).
+
+**Seul TF-IDF + LR est servi.** L'offre Free donne 512 Mo de RAM, et l'API avec BERT en occupe ≈ 1,2 Go (BERT fp32 seul : 440 Mo). Le déploiement définit donc `TAGGING_BERT=0` : BERT n'est pas chargé, le champ `bert` des réponses vaut `null` et le frontend masque sa colonne. TF-IDF est de toute façon le Modèle recommandé (meilleure micro-F1 et macro-F1, latence plus faible).
+
+Ce que fait Render à chaque push sur `main` :
+
+1. installe [requirements-deploy.txt](requirements-deploy.txt) : FastAPI et scikit-learn, sans PyTorch ni Transformers ;
+2. `python scripts/fetch_models.py` télécharge `models.zip` depuis la release v1.0 et n'en extrait que le `.joblib` TF-IDF et les métadonnées ;
+3. lance `uvicorn tagging.api:app --app-dir src --host 0.0.0.0 --port $PORT`.
+
+Mise en place (une seule fois) : sur le dashboard Render, **New → Blueprint**, choisir ce repo GitHub, valider. L'offre Free met le service en veille après 15 min sans requête ; le premier appel suivant prend alors ≈ 1 min.
+
+Pour reproduire le déploiement en local :
+
+```bash
+TAGGING_BERT=0 python -m uvicorn tagging.api:app --app-dir src --port 8000   # PowerShell : $env:TAGGING_BERT="0"
+```
+
 ## Structure
 
 ```
@@ -149,6 +169,7 @@ data/                 corpus Stack Overflow (titres + Tags)
 notebooks/            exploration des données
 src/tagging/          code : données, Baselines, TF-IDF, BERT, décision, évaluation, CLI, API
 tests/                tests unitaires
+scripts/              téléchargement des Modèles depuis la release (build Render)
 results/              scores de validation et de test (JSON), logs d'entraînement
 models/               modèles exportés (non versionné, voir « Obtenir les modèles »)
 ```
