@@ -1,0 +1,322 @@
+{
+  "split": "test",
+  "models": "tfidf",
+  "data_fingerprint": "546dbf5e410a",
+  "data": {
+    "questions_after_cleaning": 8607,
+    "questions_kept": 6727,
+    "coverage": 0.7815731381433717,
+    "vocabulary_size": 50,
+    "split_sizes": {
+      "train": 4724,
+      "val": 981,
+      "test": 1022
+    },
+    "mean_reference_tags": 1.3670283930429612,
+    "sources": {
+      "stackoverflow_posts.csv": 3695,
+      "stackoverflow_questions.csv": 3032
+    }
+  },
+  "baseline_frequency": {
+    "micro_f1": 0.13558335757928425,
+    "macro_f1": 0.008183869026494052,
+    "per_tag_f1": {
+      "python": 0.21484716157205241,
+      "c#": 0.19434628975265017,
+      "java": 0.0,
+      "php": 0.0,
+      "c++": 0.0,
+      "javascript": 0.0,
+      "html": 0.0,
+      "c": 0.0,
+      ".net": 0.0,
+      "android": 0.0,
+      "iphone": 0.0,
+      "css": 0.0,
+      "asp.net": 0.0,
+      "jquery": 0.0,
+      "sql": 0.0,
+      "best-practices": 0.0,
+      "mysql": 0.0,
+      "r": 0.0,
+      "sql-server": 0.0,
+      "objective-c": 0.0,
+      "ruby-on-rails": 0.0,
+      "advice": 0.0,
+      "asp.net-mvc": 0.0,
+      "windows": 0.0,
+      "django": 0.0,
+      "wpf": 0.0,
+      "multithreading": 0.0,
+      "ios": 0.0,
+      "arrays": 0.0,
+      "ruby": 0.0,
+      "linux": 0.0,
+      "postgresql": 0.0,
+      "regex": 0.0,
+      "flutter": 0.0,
+      "database": 0.0,
+      "excel": 0.0,
+      "xml": 0.0,
+      "vb.net": 0.0,
+      "git": 0.0,
+      "vs-code": 0.0,
+      "ajax": 0.0,
+      "visual-studio": 0.0,
+      "xcode": 0.0,
+      "performance": 0.0,
+      "macos": 0.0,
+      "rust": 0.0,
+      "algorithm": 0.0,
+      "language-lawyer": 0.0,
+      "string": 0.0,
+      "apache-iotdb": 0.0
+    },
+    "latency_ms_cpu": 0.0018000000636675395
+  },
+  "baseline_keywords": {
+    "micro_f1": 0.4213886671987231,
+    "macro_f1": 0.45642499743862674,
+    "per_tag_f1": {
+      "python": 0.30575035063113604,
+      "c#": 0.37037037037037035,
+      "java": 0.5,
+      "php": 0.5833333333333334,
+      "c++": 0.3838383838383838,
+      "javascript": 0.40816326530612246,
+      "html": 0.3582089552238806,
+      "c": 0.46875,
+      ".net": 0.19230769230769232,
+      "android": 0.696969696969697,
+      "iphone": 0.5,
+      "css": 0.5357142857142857,
+      "asp.net": 0.43636363636363634,
+      "jquery": 0.6909090909090909,
+      "sql": 0.4067796610169492,
+      "best-practices": 0.06666666666666667,
+      "mysql": 0.45714285714285713,
+      "r": 0.37037037037037035,
+      "sql-server": 0.5,
+      "objective-c": 0.34782608695652173,
+      "ruby-on-rails": 0.2727272727272727,
+      "advice": 0.0,
+      "asp.net-mvc": 0.45454545454545453,
+      "windows": 0.42424242424242425,
+      "django": 0.9285714285714286,
+      "wpf": 0.8,
+      "multithreading": 0.0,
+      "ios": 0.42105263157894735,
+      "arrays": 0.42105263157894735,
+      "ruby": 0.5,
+      "linux": 0.375,
+      "postgresql": 0.47058823529411764,
+      "regex": 0.631578947368421,
+      "flutter": 0.8571428571428571,
+      "database": 0.32,
+      "excel": 0.7058823529411765,
+      "xml": 0.5555555555555556,
+      "vb.net": 0.5333333333333333,
+      "git": 0.9,
+      "vs-code": 0.8421052631578947,
+      "ajax": 0.75,
+      "visual-studio": 0.35294117647058826,
+      "xcode": 0.625,
+      "performance": 0.47058823529411764,
+      "macos": 0.3076923076923077,
+      "rust": 0.6666666666666666,
+      "algorithm": 0.3076923076923077,
+      "language-lawyer": 0.0,
+      "string": 0.34782608695652173,
+      "apache-iotdb": 0.0
+    },
+    "latency_ms_cpu": 0.04845000012210221
+  },
+  "tfidf": {
+    "micro_f1": 0.5402425578831312,
+    "macro_f1": 0.5328653204545649,
+    "per_tag_f1": {
+      "python": 0.6029411764705882,
+      "c#": 0.4573643410852713,
+      "java": 0.6021505376344086,
+      "php": 0.6190476190476191,
+      "c++": 0.5561497326203209,
+      "javascript": 0.5283018867924528,
+      "html": 0.4158415841584158,
+      "c": 0.4523809523809524,
+      ".net": 0.26666666666666666,
+      "android": 0.8205128205128205,
+      "iphone": 0.6376811594202898,
+      "css": 0.6024096385542169,
+      "asp.net": 0.45901639344262296,
+      "jquery": 0.6896551724137931,
+      "sql": 0.40540540540540543,
+      "best-practices": 0.1568627450980392,
+      "mysql": 0.38095238095238093,
+      "r": 0.5714285714285714,
+      "sql-server": 0.42857142857142855,
+      "objective-c": 0.4444444444444444,
+      "ruby-on-rails": 0.8125,
+      "advice": 0.0,
+      "asp.net-mvc": 0.6206896551724138,
+      "windows": 0.4827586206896552,
+      "django": 0.9285714285714286,
+      "wpf": 0.6896551724137931,
+      "multithreading": 0.7586206896551724,
+      "ios": 0.38095238095238093,
+      "arrays": 0.6206896551724138,
+      "ruby": 0.5714285714285714,
+      "linux": 0.26666666666666666,
+      "postgresql": 0.7,
+      "regex": 0.7272727272727273,
+      "flutter": 0.8,
+      "database": 0.34782608695652173,
+      "excel": 0.6666666666666666,
+      "xml": 0.5555555555555556,
+      "vb.net": 0.5333333333333333,
+      "git": 0.9,
+      "vs-code": 0.8695652173913043,
+      "ajax": 0.625,
+      "visual-studio": 0.375,
+      "xcode": 0.5333333333333333,
+      "performance": 0.375,
+      "macos": 0.4,
+      "rust": 0.5714285714285714,
+      "algorithm": 0.5714285714285714,
+      "language-lawyer": 0.3076923076923077,
+      "string": 0.4,
+      "apache-iotdb": 0.15384615384615385
+    },
+    "per_source": {
+      "stackoverflow_posts.csv": {
+        "questions": 541,
+        "micro_f1": 0.552368245496998,
+        "macro_f1": 0.46537803719223886
+      },
+      "stackoverflow_questions.csv": {
+        "questions": 481,
+        "micro_f1": 0.5253682487725041,
+        "macro_f1": 0.4712911510019084
+      }
+    },
+    "params": {
+      "word_ngrams": [
+        1,
+        2
+      ],
+      "use_char_ngrams": true,
+      "char_ngram_range": [
+        2,
+        5
+      ],
+      "C": 100.0
+    },
+    "threshold": 0.11,
+    "latency_ms_cpu": 7.076099999721919,
+    "errors": [
+      {
+        "question": "ruby on rails: how to change BG color of options in select list",
+        "reference": [
+          "ruby-on-rails"
+        ],
+        "predicted": [
+          "ruby-on-rails",
+          "ruby"
+        ]
+      },
+      {
+        "question": "XPath to get one level of childnodes",
+        "reference": [
+          "php"
+        ],
+        "predicted": [
+          "python"
+        ]
+      },
+      {
+        "question": "Passing integer by reference",
+        "reference": [
+          "iphone",
+          "objective-c"
+        ],
+        "predicted": [
+          "c++"
+        ]
+      },
+      {
+        "question": "Stop Firefox rendering inline colours in rgb() form",
+        "reference": [
+          "css"
+        ],
+        "predicted": [
+          "javascript",
+          "html",
+          "css"
+        ]
+      },
+      {
+        "question": "How to change the default window size of an outside process?",
+        "reference": [
+          "vb.net"
+        ],
+        "predicted": [
+          "python"
+        ]
+      },
+      {
+        "question": "Why OpenCV's `cvCreateCameraCapture` and `cvCreateFileCapture` do not work?",
+        "reference": [
+          "c++"
+        ],
+        "predicted": [
+          "javascript"
+        ]
+      },
+      {
+        "question": "Move div based on user voting",
+        "reference": [
+          "php",
+          "javascript"
+        ],
+        "predicted": [
+          "css"
+        ]
+      },
+      {
+        "question": "Does GCC have a GUI?",
+        "reference": [
+          "objective-c"
+        ],
+        "predicted": [
+          "c++"
+        ]
+      },
+      {
+        "question": "Javascript/JQuery remove from tabindex",
+        "reference": [
+          "javascript",
+          "html",
+          "jquery"
+        ],
+        "predicted": [
+          "javascript",
+          "jquery"
+        ]
+      },
+      {
+        "question": "Get what's in between the anchor tag that 's clicked",
+        "reference": [
+          "html",
+          "jquery"
+        ],
+        "predicted": [
+          "javascript"
+        ]
+      }
+    ]
+  },
+  "success_criteria": {
+    "tfidf_beats_best_baseline_by_10pts": true,
+    "tfidf_latency_under_100ms_cpu": true
+  }
+}

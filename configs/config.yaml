@@ -1,7 +1,14 @@
 data:
-  path: data/stackoverflow_posts.csv
+  # Corpus = concaténation des sources (une Question en double n'est gardée qu'une fois).
+  # format long : une ligne par couple Question/Tag (post_id,tag_name,...,title)
+  # format wide : une ligne par Question (question;tag1;...;tag5)
+  sources:
+    - path: data/stackoverflow_posts.csv
+      format: long
+      drop_last_question: true  # CSV coupé à 10 000 lignes : Tags de la dernière Question peut-être incomplets
+    - path: data/stackoverflow_questions.csv  # Questions récentes, ajoutées pour le réentraînement TF-IDF (v1.1)
+      format: wide
   top_k_tags: 50
-  drop_last_question: true  # CSV coupé à 10 000 lignes : Tags de la dernière Question peut-être incomplets
 split:
   seed: 42
   train: 0.70
@@ -26,3 +33,6 @@ results_dir: results
 export:
   dir: models
   author: STIFFEL_Leopold
+deploy:
+  # archive des Modèles téléchargée au build Render (scripts/fetch_models.py) ; mise à jour par retrain-tfidf --publish
+  models_url: https://github.com/LStiffel/poc-to-prod-lab-1/releases/download/v1.1/models.zip
