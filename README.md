@@ -81,13 +81,21 @@ python -m tagging.cli predict --question "How to parse JSON in Python?" --questi
 
 Règle de décision commune : on garde les Tags dont la probabilité dépasse le seuil du JSON de métadonnées ; si aucun ne le dépasse, on garde le Tag le plus probable.
 
+### Frontend (Streamlit)
+
+```bash
+streamlit run streamlit_app.py   # venv activé (voir Installation)
+```
+
+L'app s'ouvre sur http://localhost:8501. Une Question par ligne (256 max, 1 000 caractères max chacune) : elle affiche côte à côte les Tags TF-IDF et BERT, en vert ceux prédits par les deux. Les Modèles sont chargés une fois, au premier affichage. Elle appelle `Predictor` directement, sans passer par l'API.
+
 ### API (FastAPI)
 
 ```bash
 python -m uvicorn tagging.api:app --app-dir src --port 8000   # venv activé (voir Installation)
 ```
 
-Les Modèles de `models/` sont chargés au démarrage (quelques secondes). Un frontend est servi sur http://127.0.0.1:8000/ : une Question par ligne, il affiche côte à côte les Tags TF-IDF et BERT (en vert ceux prédits par les deux). La documentation interactive est sur http://127.0.0.1:8000/docs. Pour utiliser un autre fichier de métadonnées, définir `TAGGING_METADATA`.
+Les Modèles de `models/` sont chargés au démarrage (quelques secondes). L'API n'est pas déployée : elle sert en local, pour intégrer le Tagging à un autre programme. La documentation interactive est sur http://127.0.0.1:8000/docs. Pour utiliser un autre fichier de métadonnées, définir `TAGGING_METADATA`.
 
 | Route | Corps | Réponse |
 |---|---|---|
@@ -139,26 +147,26 @@ print(decide(proba, meta["bert"]["threshold"]))
 pytest
 ```
 
-Ils couvrent le découpage des données, la règle de décision, les métriques, les checkpoints BERT et l'API.
+Ils couvrent le découpage des données, la règle de décision, les métriques, les checkpoints BERT, l'API et le frontend Streamlit.
 
 ## 4. Déploiement sur Render
 
-L'API et son frontend sont déployés sur [Render](https://render.com) (offre Free) par le blueprint [render.yaml](render.yaml).
+Le frontend Streamlit est déployé sur [Render](https://render.com) (offre Free) par le blueprint [render.yaml](render.yaml).
 
-**Seul TF-IDF + LR est servi.** L'offre Free donne 512 Mo de RAM, et l'API avec BERT en occupe ≈ 1,2 Go (BERT fp32 seul : 440 Mo). Le déploiement définit donc `TAGGING_BERT=0` : BERT n'est pas chargé, le champ `bert` des réponses vaut `null` et le frontend masque sa colonne. TF-IDF est de toute façon le Modèle recommandé (meilleure micro-F1 et macro-F1, latence plus faible).
+**Seul TF-IDF + LR est servi.** L'offre Free donne 512 Mo de RAM, et le service avec BERT en occupe ≈ 1,2 Go (BERT fp32 seul : 440 Mo). Le déploiement définit donc `TAGGING_BERT=0` : BERT n'est pas chargé et l'app masque sa colonne. TF-IDF est de toute façon le Modèle recommandé (meilleure micro-F1 et macro-F1, latence plus faible).
 
 Ce que fait Render à chaque push sur `main` :
 
-1. installe [requirements-deploy.txt](requirements-deploy.txt) : FastAPI et scikit-learn, sans PyTorch ni Transformers ;
+1. installe [requirements-deploy.txt](requirements-deploy.txt) : Streamlit et scikit-learn, sans PyTorch ni Transformers ;
 2. `python scripts/fetch_models.py` télécharge l'archive désignée par `deploy.models_url` de [configs/config.yaml](configs/config.yaml) (une release GitHub) et n'en extrait que le `.joblib` TF-IDF et les métadonnées ;
-3. lance `uvicorn tagging.api:app --app-dir src --host 0.0.0.0 --port $PORT`.
+3. lance `streamlit run streamlit_app.py --server.port $PORT --server.address 0.0.0.0 --server.headless true` ; le health check de Render interroge `/_stcore/health`.
 
 Mise en place (une seule fois) : sur le dashboard Render, **New → Blueprint**, choisir ce repo GitHub, valider. L'offre Free met le service en veille après 15 min sans requête ; le premier appel suivant prend alors ≈ 1 min.
 
 Pour reproduire le déploiement en local :
 
 ```bash
-TAGGING_BERT=0 python -m uvicorn tagging.api:app --app-dir src --port 8000   # PowerShell : $env:TAGGING_BERT="0"
+TAGGING_BERT=0 streamlit run streamlit_app.py   # PowerShell : $env:TAGGING_BERT="0"
 ```
 
 ## 5. Réentraîner TF-IDF sur de nouvelles données
@@ -187,7 +195,7 @@ Sans `--publish`, la commande s'arrête après l'étape 5 : pour regarder les sc
 
 Une Question dont le titre existe déjà dans une source précédente n'est gardée qu'une fois.
 
-**BERT** : si le nouveau corpus change le Vocabulaire, l'ancien BERT ne correspond plus aux Tags. L'export le retire alors des métadonnées et l'API répond `"bert": null`, en local comme sur Render. Pour le réintégrer : `bert` puis `export` (sans `--models tfidf`).
+**BERT** : si le nouveau corpus change le Vocabulaire, l'ancien BERT ne correspond plus aux Tags. L'export le retire alors des métadonnées et l'API répond `"bert": null` et l'app Streamlit masque la colonne BERT, en local comme sur Render. Pour le réintégrer : `bert` puis `export` (sans `--models tfidf`).
 
 **Revenir en arrière** : remettre l'URL de la release précédente dans `deploy.models_url`, commit, push.
 
@@ -200,6 +208,7 @@ configs/config.yaml   hyperparamètres, découpage, chemins
 data/                 corpus Stack Overflow : stackoverflow_posts.csv (format long), stackoverflow_questions.csv (wide, récent)
 notebooks/            exploration des données
 src/tagging/          code : données, Baselines, TF-IDF, BERT, décision, évaluation, CLI, API
+streamlit_app.py      frontend Streamlit (déployé sur Render)
 tests/                tests unitaires
 scripts/              téléchargement des Modèles depuis la release (build Render)
 results/              scores de validation et de test (JSON), logs d'entraînement

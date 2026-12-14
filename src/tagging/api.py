@@ -1,9 +1,10 @@
 """API de Tagging : ``python -m uvicorn tagging.api:app --app-dir src`` (dans le venv du projet).
 
 Routes :
-  GET  /                                              -> Frontend (page HTML qui appelle les deux routes ci-dessous)
   POST /predict/single  {"question": "..."}           -> {"question", "tfidf": [Tags], "bert": [Tags] ou null}
   POST /predict/batch   {"questions": ["...", ...]}   -> {"predictions": [...]}, dans l'ordre reçu
+
+Le frontend est l'app Streamlit (``tagging/streamlit_app.py``), qui appelle ``Predictor`` sans passer par l'API.
 
 Les Modèles exportés sont chargés une fois au démarrage. Par défaut, le fichier de métadonnées
 est celui de ``configs/config.yaml`` (``models/<auteur>_metadata.json``) ; la variable
@@ -15,20 +16,14 @@ d'environnement ``TAGGING_METADATA`` permet d'en donner un autre.
 
 from __future__ import annotations
 
-import os
 from contextlib import asynccontextmanager
-from pathlib import Path
 from typing import Annotated, Callable
 
-import yaml
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, StringConstraints
 
-from tagging.predictor import Predictor
+from tagging.predictor import Predictor, bert_enabled, default_metadata_path
 
-ROOT = Path(__file__).resolve().parents[2]
-FRONTEND = Path(__file__).resolve().parent / "static" / "index.html"
 MAX_BATCH_SIZE = 256  # borne la latence d'un appel (BERT ≈ 65 ms par Question sur CPU)
 
 Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
@@ -55,17 +50,6 @@ class BatchResponse(BaseModel):
     predictions: list[Prediction]
 
 
-def default_metadata_path() -> Path:
-    if "TAGGING_METADATA" in os.environ:
-        return Path(os.environ["TAGGING_METADATA"])
-    cfg = yaml.safe_load((ROOT / "configs" / "config.yaml").read_text(encoding="utf-8"))
-    return ROOT / cfg["export"]["dir"] / f"{cfg['export']['author']}_metadata.json"
-
-
-def bert_enabled() -> bool:
-    return os.environ.get("TAGGING_BERT", "1") != "0"
-
-
 def create_app(
     load_predictor: Callable[[], Predictor] = lambda: Predictor(default_metadata_path(), use_bert=bert_enabled()),
 ) -> FastAPI:
@@ -75,10 +59,6 @@ def create_app(
         yield
 
     app = FastAPI(title="Tagging de Questions Stack Overflow", version="1.0", lifespan=lifespan)
-
-    @app.get("/", include_in_schema=False)
-    def frontend() -> FileResponse:
-        return FileResponse(FRONTEND, media_type="text/html")
 
     # routes synchrones : FastAPI les exécute dans un pool de threads, l'inférence ne bloque pas la boucle
     @app.post("/predict/single", response_model=Prediction)

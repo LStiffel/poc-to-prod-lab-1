@@ -1,15 +1,32 @@
-"""Tagging de Questions avec les Modèles exportés (``models/<auteur>_*``), pour la CLI et l'API."""
+"""Tagging de Questions avec les Modèles exportés (``models/<auteur>_*``), pour la CLI, l'API et l'app Streamlit."""
 
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Sequence
 
 import joblib
 import numpy as np
+import yaml
 
 from tagging.decision import decide
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def default_metadata_path() -> Path:
+    """``models/<auteur>_metadata.json`` d'après ``configs/config.yaml``, ou la variable ``TAGGING_METADATA``."""
+    if "TAGGING_METADATA" in os.environ:
+        return Path(os.environ["TAGGING_METADATA"])
+    cfg = yaml.safe_load((ROOT / "configs" / "config.yaml").read_text(encoding="utf-8"))
+    return ROOT / cfg["export"]["dir"] / f"{cfg['export']['author']}_metadata.json"
+
+
+def bert_enabled() -> bool:
+    """``TAGGING_BERT=0`` ne sert que TF-IDF (déploiement sur Render Free, 512 Mo de RAM)."""
+    return os.environ.get("TAGGING_BERT", "1") != "0"
 
 
 class Predictor:

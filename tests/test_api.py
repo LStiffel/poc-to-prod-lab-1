@@ -73,13 +73,6 @@ def test_real_models_tag_an_obvious_question():
     assert batch["predictions"] == [single]
 
 
-def test_root_serves_the_frontend(client):
-    r = client.get("/")
-    assert r.status_code == 200
-    assert r.headers["content-type"].startswith("text/html")
-    assert "/predict/batch" in r.text and "/predict/single" in r.text
-
-
 def test_bert_is_null_when_not_served():
     class TfidfOnly(FakePredictor):
         def predict(self, questions):
