@@ -3,8 +3,9 @@
     python scripts/fetch_models.py            # TF-IDF + métadonnées (déploiement sans BERT)
     python scripts/fetch_models.py --bert     # tout, BERT compris
 
-Utilisé par la commande de build de Render (voir render.yaml). Sans dépendance : bibliothèque standard seule.
-L'URL de l'archive peut être changée avec la variable d'environnement ``MODELS_URL``.
+Utilisé par la commande de build de Render (voir render.yaml). L'URL de l'archive est ``deploy.models_url``
+de configs/config.yaml (versionnée avec le code : un commit déploie les Modèles qu'il désigne) ; la variable
+d'environnement ``MODELS_URL`` permet de la remplacer ponctuellement.
 """
 
 from __future__ import annotations
@@ -17,17 +18,19 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_URL = "https://github.com/LStiffel/poc-to-prod-lab-1/releases/download/v1.0/models.zip"
-AUTHOR = "STIFFEL_Leopold"  # = export.author de configs/config.yaml
-LIGHT_FILES = {f"models/{AUTHOR}_metadata.json", f"models/{AUTHOR}_tfidf.joblib"}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--bert", action="store_true", help="extraire aussi BERT (≈ 210 Mo)")
     args = parser.parse_args()
-    url = os.environ.get("MODELS_URL", DEFAULT_URL)
+    cfg = yaml.safe_load((ROOT / "configs" / "config.yaml").read_text(encoding="utf-8"))
+    url = os.environ.get("MODELS_URL", cfg["deploy"]["models_url"])
+    author = cfg["export"]["author"]
+    light_files = {f"models/{author}_metadata.json", f"models/{author}_tfidf.joblib"}
 
     with tempfile.TemporaryDirectory() as tmp:
         archive = Path(tmp) / "models.zip"
@@ -35,8 +38,8 @@ def main() -> None:
         with urllib.request.urlopen(url) as resp, archive.open("wb") as out:
             shutil.copyfileobj(resp, out, length=1 << 20)
         with zipfile.ZipFile(archive) as zf:
-            members = [m for m in zf.namelist() if args.bert or m in LIGHT_FILES]
-            missing = set() if args.bert else LIGHT_FILES - set(members)
+            members = [m for m in zf.namelist() if args.bert or m in light_files]
+            missing = set() if args.bert else light_files - set(members)
             if missing:
                 raise SystemExit(f"Fichiers absents de l'archive : {sorted(missing)}")
             zf.extractall(ROOT, members=members)

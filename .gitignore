@@ -9,3 +9,4 @@ results/*.pt
 *.egg-info/
 models/
 *.zip
+dist/

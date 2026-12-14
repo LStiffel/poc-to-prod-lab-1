@@ -32,6 +32,46 @@ def load_questions(path: str | Path, drop_last_question: bool = True) -> pd.Data
     return grouped.reset_index()
 
 
+def load_wide_questions(path: str | Path) -> pd.DataFrame:
+    """Lit le CSV large (``question;tag1;...;tag5``, séparateur ``;``) : une ligne par Question.
+
+    Mêmes colonnes que ``load_questions`` ; ``post_id`` vaut ``<nom du fichier>:<numéro de ligne>``.
+    Les Tags vides sont ignorés, les Questions sans titre ou sans Tag sont retirées.
+    """
+    path = Path(path)
+    df = pd.read_csv(path, sep=";", encoding="utf-8-sig", dtype=str, keep_default_na=False)
+    tag_cols = [c for c in df.columns if c.lower().startswith("tag")]
+    if "question" not in df.columns or not tag_cols:
+        raise ValueError(f"{path} : colonnes attendues « question;tag1;tag2;... », trouvées {list(df.columns)}")
+    tags = [list(dict.fromkeys(t.strip() for t in row if t.strip())) for row in df[tag_cols].itertuples(index=False)]
+    out = pd.DataFrame({"post_id": [f"{path.stem}:{i}" for i in range(len(df))], "title": df["question"].str.strip(), "tags": tags})
+    keep = (out["title"] != "") & (out["tags"].str.len() > 0)
+    return out[keep].reset_index(drop=True)
+
+
+def load_sources(sources: Sequence[dict], root: str | Path = ".") -> pd.DataFrame:
+    """Charge et concatène plusieurs fichiers de Questions ; ajoute la colonne ``source`` (nom du fichier).
+
+    Chaque source : ``{"path": ..., "format": "long" | "wide", "drop_last_question": bool}`` (le dernier
+    champ ne vaut que pour le format long). Une Question dont le titre apparaît déjà dans une source
+    précédente est retirée : elle ne doit pas pouvoir se retrouver à la fois en train et en test.
+    """
+    frames = []
+    for src in sources:
+        path = Path(root) / src["path"]
+        fmt = src.get("format", "long")
+        if fmt == "long":
+            df = load_questions(path, drop_last_question=src.get("drop_last_question", True))
+            df["post_id"] = path.stem + ":" + df["post_id"].astype(str)
+        elif fmt == "wide":
+            df = load_wide_questions(path)
+        else:
+            raise ValueError(f"format inconnu pour {path} : {fmt!r} (attendu : long ou wide)")
+        frames.append(df.assign(source=path.name))
+    questions = pd.concat(frames, ignore_index=True)
+    return questions.drop_duplicates(subset="title", keep="first").reset_index(drop=True)
+
+
 def build_vocabulary(tags: Sequence[Sequence[str]], k: int) -> list[str]:
     """Les ``k`` Tags les plus fréquents (ordre : fréquence décroissante, puis alphabétique)."""
     counts = Counter(t for ts in tags for t in ts)

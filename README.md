@@ -51,7 +51,7 @@ On obtient :
 
 ### Option B : réentraîner
 
-Les données (`data/stackoverflow_posts.csv`) sont dans le repo. Les commandes s'enchaînent dans cet ordre ; les hyperparamètres sont dans [configs/config.yaml](configs/config.yaml).
+Les données sont dans `data/` ; le corpus est la concaténation des sources listées dans `data.sources` de la config (voir §5). Les commandes s'enchaînent dans cet ordre ; les hyperparamètres sont dans [configs/config.yaml](configs/config.yaml).
 
 ```bash
 python -m tagging.cli data        # statistiques du corpus après nettoyage et découpage
@@ -150,7 +150,7 @@ L'API et son frontend sont déployés sur [Render](https://render.com) (offre Fr
 Ce que fait Render à chaque push sur `main` :
 
 1. installe [requirements-deploy.txt](requirements-deploy.txt) : FastAPI et scikit-learn, sans PyTorch ni Transformers ;
-2. `python scripts/fetch_models.py` télécharge `models.zip` depuis la release v1.0 et n'en extrait que le `.joblib` TF-IDF et les métadonnées ;
+2. `python scripts/fetch_models.py` télécharge l'archive désignée par `deploy.models_url` de [configs/config.yaml](configs/config.yaml) (une release GitHub) et n'en extrait que le `.joblib` TF-IDF et les métadonnées ;
 3. lance `uvicorn tagging.api:app --app-dir src --host 0.0.0.0 --port $PORT`.
 
 Mise en place (une seule fois) : sur le dashboard Render, **New → Blueprint**, choisir ce repo GitHub, valider. L'offre Free met le service en veille après 15 min sans requête ; le premier appel suivant prend alors ≈ 1 min.
@@ -161,11 +161,43 @@ Pour reproduire le déploiement en local :
 TAGGING_BERT=0 python -m uvicorn tagging.api:app --app-dir src --port 8000   # PowerShell : $env:TAGGING_BERT="0"
 ```
 
+## 5. Réentraîner TF-IDF sur de nouvelles données
+
+Une seule commande fait tout, depuis la machine de développement :
+
+```bash
+python -m tagging.cli retrain-tfidf --publish v1.1
+```
+
+1. **corpus** : charge toutes les sources de `data.sources` (config), recalcule le Vocabulaire des 50 Tags et le découpage ;
+2. **grille TF-IDF** sur la validation, réglage du seuil ;
+3. **test** : Baselines et TF-IDF, avec la micro-F1 par source (BERT n'est pas évalué) ;
+4. **contrôle qualité** : si TF-IDF ne bat pas la meilleure Baseline, la commande s'arrête et rien n'est exporté ni publié ;
+5. **export** dans `models/` et archive `dist/models.zip` ;
+6. **publication** : release GitHub `v1.1` avec l'archive et les scores, `deploy.models_url` mis à jour, commit et push sur la branche courante. Render redéploie avec les nouveaux Modèles.
+
+Sans `--publish`, la commande s'arrête après l'étape 5 : pour regarder les scores avant de décider. Il faut `gh` connecté (`gh auth login`) ; la commande vérifie avant d'entraîner que la release n'existe pas déjà.
+
+**Ajouter des données** : déposer le CSV dans `data/` et l'ajouter à `data.sources`. Deux formats sont lus :
+
+| `format` | Structure | Exemple |
+|---|---|---|
+| `long` | une ligne par couple Question/Tag, séparateur `,` | `post_id,tag_name,tag_id,tag_position,title` |
+| `wide` | une ligne par Question, séparateur `;` | `question;tag1;tag2;tag3;tag4;tag5` |
+
+Une Question dont le titre existe déjà dans une source précédente n'est gardée qu'une fois.
+
+**BERT** : si le nouveau corpus change le Vocabulaire, l'ancien BERT ne correspond plus aux Tags. L'export le retire alors des métadonnées et l'API répond `"bert": null`, en local comme sur Render. Pour le réintégrer : `bert` puis `export` (sans `--models tfidf`).
+
+**Revenir en arrière** : remettre l'URL de la release précédente dans `deploy.models_url`, commit, push.
+
+**Jeu de test** : un marqueur par corpus (`results/test_markers/<empreinte>.txt`) empêche `test` de réévaluer deux fois le même jeu sans `--force`. Un nouveau corpus a un nouveau test.
+
 ## Structure
 
 ```
 configs/config.yaml   hyperparamètres, découpage, chemins
-data/                 corpus Stack Overflow (titres + Tags)
+data/                 corpus Stack Overflow : stackoverflow_posts.csv (format long), stackoverflow_questions.csv (wide, récent)
 notebooks/            exploration des données
 src/tagging/          code : données, Baselines, TF-IDF, BERT, décision, évaluation, CLI, API
 tests/                tests unitaires

@@ -16,7 +16,8 @@ class Predictor:
     """Les deux Modèles exportés et leurs seuils, décrits par le fichier de métadonnées écrit par ``export``.
 
     ``use_bert=False`` ne charge que TF-IDF (ni PyTorch ni BERT en mémoire) : ``predict`` renvoie alors
-    ``"bert": None``. Sert au déploiement sur une machine à 512 Mo de RAM.
+    ``"bert": None``. Sert au déploiement sur une machine à 512 Mo de RAM. Même effet si les métadonnées
+    n'ont pas de section ``bert`` (export TF-IDF seul sur un corpus dont le Vocabulaire a changé).
     """
 
     def __init__(self, metadata_path: str | Path, device: str = "cpu", use_bert: bool = True):
@@ -27,8 +28,8 @@ class Predictor:
         self.tfidf = joblib.load(root / meta["tfidf"]["file"])
         self.tfidf_threshold: float = meta["tfidf"]["threshold"]
         self.bert = None
-        self.bert_threshold: float = meta["bert"]["threshold"]
-        if use_bert:
+        self.bert_threshold: float | None = meta["bert"]["threshold"] if "bert" in meta else None
+        if use_bert and "bert" in meta:
             from tagging.bert_model import BertTagger  # importe PyTorch : seulement si BERT est servi
 
             self.bert = BertTagger.load(root / meta["bert"]["dir"], max_len=meta["bert"]["max_len"], device=device)
