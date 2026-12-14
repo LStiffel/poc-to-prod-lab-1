@@ -11,9 +11,10 @@ import joblib
 import numpy as np
 import yaml
 
-from tagging.decision import decide
+from tagging.decision import select
 
 ROOT = Path(__file__).resolve().parents[2]
+MODELS = ("tfidf", "bert")
 
 
 def default_metadata_path() -> Path:
@@ -51,20 +52,45 @@ class Predictor:
 
             self.bert = BertTagger.load(root / meta["bert"]["dir"], max_len=meta["bert"]["max_len"], device=device)
 
-    def _to_tags(self, row: np.ndarray) -> list[str]:
-        return [self.vocabulary[j] for j in np.flatnonzero(row)]
+    def predict_proba(self, questions: Sequence[str], models: Sequence[str] = MODELS) -> dict[str, np.ndarray | None]:
+        """Probabilités (n, k) de chaque Modèle de ``models``, colonnes dans l'ordre du Vocabulaire.
 
-    def predict(self, questions: Sequence[str]) -> list[dict]:
-        """Un dict par Question : ``{"question", "tfidf": [Tags], "bert": [Tags] ou None}``, dans l'ordre reçu."""
+        Seuls les Modèles demandés sont calculés ; les autres, et BERT s'il n'est pas servi, valent None.
+        """
+        questions = list(questions)
+        return {
+            "tfidf": self.tfidf.predict_proba(questions) if "tfidf" in models else None,
+            "bert": self.bert.predict_proba(questions) if "bert" in models and self.bert is not None else None,
+        }
+
+    def tags(self, proba: np.ndarray, threshold: float, top_k: int | None = None) -> list[list[dict]]:
+        """Tags retenus par la règle de décision, ``{"tag", "confidence"}`` par confiance décroissante."""
+        return [
+            [{"tag": self.vocabulary[j], "confidence": round(p, 4)} for j, p in row]
+            for row in select(proba, threshold, top_k)
+        ]
+
+    def predict(
+        self, questions: Sequence[str], threshold: float | None = None, top_k: int | None = None,
+        models: Sequence[str] = MODELS,
+    ) -> list[dict]:
+        """Un dict par Question, dans l'ordre reçu : ``{"question", "tfidf": [Tags] ou None, "bert": [Tags] ou None}``,
+        chaque Tag étant ``{"tag", "confidence"}``. Un Modèle non demandé dans ``models``, ou BERT s'il n'est
+        pas servi, vaut None.
+
+        ``threshold`` remplace pour les deux Modèles le seuil réglé sur la validation ; ``top_k`` limite le
+        nombre de Tags par Question. Le Tag le plus probable est toujours gardé (un Tagging n'est jamais vide).
+        """
         questions = list(questions)
         if not questions:
             return []
-        tfidf_pred = decide(self.tfidf.predict_proba(questions), self.tfidf_threshold)
-        if self.bert is None:
-            bert_tags = [None] * len(questions)
-        else:
-            bert_tags = [self._to_tags(b) for b in decide(self.bert.predict_proba(questions), self.bert_threshold)]
+        proba = self.predict_proba(questions, models)
+        tuned = {"tfidf": self.tfidf_threshold, "bert": self.bert_threshold}
+        tags = {
+            m: [None] * len(questions) if proba[m] is None
+            else self.tags(proba[m], tuned[m] if threshold is None else threshold, top_k)
+            for m in MODELS
+        }
         return [
-            {"question": q, "tfidf": self._to_tags(t), "bert": b}
-            for q, t, b in zip(questions, tfidf_pred, bert_tags)
+            {"question": q, "tfidf": t, "bert": b} for q, t, b in zip(questions, tags["tfidf"], tags["bert"])
         ]

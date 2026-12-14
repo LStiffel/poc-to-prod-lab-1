@@ -81,39 +81,67 @@ python -m tagging.cli predict --question "How to parse JSON in Python?" --questi
 
 Règle de décision commune : on garde les Tags dont la probabilité dépasse le seuil du JSON de métadonnées ; si aucun ne le dépasse, on garde le Tag le plus probable.
 
-### Frontend (Streamlit)
+### Frontend (Streamlit) et API, sur un seul serveur
 
 ```bash
-streamlit run streamlit_app.py   # venv activé (voir Installation)
+streamlit run serve.py   # venv activé (voir Installation)
 ```
 
-L'app s'ouvre sur http://localhost:8501. Une Question par ligne (256 max, 1 000 caractères max chacune) : elle affiche côte à côte les Tags TF-IDF et BERT, en vert ceux prédits par les deux. Les Modèles sont chargés une fois, au premier affichage. Elle appelle `Predictor` directement, sans passer par l'API.
+`serve.py` sert dans un seul processus, sur un seul port, l'app Streamlit et l'API de Tagging :
+
+| URL | Contenu |
+|---|---|
+| http://localhost:8501 | app Streamlit |
+| http://localhost:8501/api/docs | documentation interactive de l'API (Swagger), aussi accessible par un lien dans la barre latérale |
+| http://localhost:8501/api/health, `/api/predict/...` | routes de l'API (voir plus bas) |
+
+L'app Streamlit est un **client de l'API** : elle ne charge aucun Modèle, elle envoie les Questions saisies à `/api/predict/batch` (en CSV), ou, dans l'onglet « Importer un fichier CSV », le fichier choisi tel quel (colonne `question`, mêmes règles que l'API ci-dessous) ; les Tags affichés se téléchargent en CSV et lit `/api/health` pour savoir quels Modèles sont servis et quels sont leurs seuils réglés. Les Modèles ne sont chargés qu'une fois, par l'API, au démarrage. Pour viser une API lancée ailleurs : `TAGGING_API_URL=http://hôte:port streamlit run streamlit_app.py` ; si l'API est injoignable, l'app l'affiche.
+
+Dans l'app, Une Question par ligne (256 max, 1 000 caractères max chacune) : elle affiche côte à côte les Tags TF-IDF et BERT avec leur confiance, en vert ceux prédits par les deux. La barre latérale propose une liste déroulante pour choisir le Modèle (les deux, TF-IDF + LR seul ou BERT seul). Quand BERT n'est pas servi (sur Render, ou si les métadonnées n'ont pas de section `bert`), ses options restent dans la liste, marquées « indisponible ici », et TF-IDF répond à sa place, avec un avertissement. Chaque Modèle n'est demandé à l'API qu'à sa première sélection. La barre latérale règle aussi l'affichage : un slider de seuil de confiance par Modèle (par défaut, le seuil réglé sur la validation), le nombre maximum de Tags par Question (5 par défaut, 10 max) et l'affichage de la confiance ; l'app demande à l'API tous les Tags avec leur confiance (`threshold=0`), une fois par Modèle, et ces réglages les filtrent sans rappeler l'API.
 
 ### API (FastAPI)
 
+L'API sert le frontend et tout autre programme qui veut intégrer le Tagging. Avec `serve.py`, elle est sous `/api` (en local comme sur Render). Pour la lancer seule :
+
 ```bash
-python -m uvicorn tagging.api:app --app-dir src --port 8000   # venv activé (voir Installation)
+python -m uvicorn tagging.api:app --app-dir src --port 8000   # doc sur http://127.0.0.1:8000/docs
 ```
 
-Les Modèles de `models/` sont chargés au démarrage (quelques secondes). L'API n'est pas déployée : elle sert en local, pour intégrer le Tagging à un autre programme. La documentation interactive est sur http://127.0.0.1:8000/docs. Pour utiliser un autre fichier de métadonnées, définir `TAGGING_METADATA`.
+Les Modèles de `models/` sont chargés au démarrage (quelques secondes). Pour utiliser un autre fichier de métadonnées, définir `TAGGING_METADATA`. Les exemples ci-dessous visent l'API lancée seule ; avec `serve.py`, remplacer `http://127.0.0.1:8000` par `http://localhost:8501/api`.
 
-| Route | Corps | Réponse |
+| Route | Entrée | Réponse |
 |---|---|---|
-| `POST /predict/single` | `{"question": "..."}` | `{"question", "tfidf": [Tags], "bert": [Tags]}` |
-| `POST /predict/batch` | `{"questions": ["...", ...]}` (1 à 256) | `{"predictions": [...]}`, dans l'ordre reçu |
+| `GET /health` | — | `{"status": "ok", "models": {"tfidf", "bert"}, "thresholds": {...}, "vocabulary_size"}` |
+| `POST /predict/single` | JSON `{"question": "..."}` | `{"question", "tfidf": [Tags], "bert": [Tags] ou null}` |
+| `POST /predict/batch` | fichier CSV (multipart, champ `file`), colonne `question`, 1 à 256 lignes | `{"predictions": [...]}`, dans l'ordre du fichier |
+
+Chaque Tag est `{"tag", "confidence"}`, par confiance décroissante. Les deux routes de prédiction acceptent trois paramètres de requête facultatifs (dans `/docs`, `model` s'affiche en liste déroulante) :
+
+- `model` (`both` par défaut, `tfidf` ou `bert`) : Modèle(s) à interroger ; le champ du Modèle non demandé vaut `null`. `model=bert` renvoie une erreur 503 si BERT n'est pas servi ; avec `both`, `bert` vaut alors `null` ;
+
+- `threshold` (0 à 1) : seuil de confiance, qui remplace pour les deux Modèles le seuil réglé sur la validation ;
+- `top_k` (≥ 1) : nombre maximum de Tags par Question (par défaut, pas de limite).
+
+Le Tag le plus probable est toujours gardé, même sous le seuil : un Tagging n'est jamais vide.
 
 ```bash
-curl -X POST http://127.0.0.1:8000/predict/single -H "Content-Type: application/json" \
-     -d '{"question": "How to center a div with CSS?"}'
-# {"question":"How to center a div with CSS?","tfidf":["html","css"],"bert":["css"]}
+curl http://127.0.0.1:8000/health
+# {"status":"ok","models":{"tfidf":true,"bert":false},"thresholds":{"tfidf":0.11,"bert":null},"vocabulary_size":50}
 
-curl -X POST http://127.0.0.1:8000/predict/batch -H "Content-Type: application/json" \
-     -d '{"questions": ["NullPointerException in Java Android app", "LINQ group by in C#"]}'
-# {"predictions":[{"question":"NullPointerException in Java Android app","tfidf":["java","android"],"bert":["java","android"]},
-#                 {"question":"LINQ group by in C#","tfidf":["c#","linq"],"bert":["c#","linq"]}]}
+curl -X POST "http://127.0.0.1:8000/predict/single?top_k=3" -H "Content-Type: application/json" \
+     -d '{"question": "How to center a div with CSS?"}'
+# {"question":"How to center a div with CSS?","tfidf":[{"tag":"css","confidence":1.0},{"tag":"html","confidence":0.9198},
+#  {"tag":"javascript","confidence":0.2218}],"bert":null}
+
+# questions.csv :  id,question
+#                  1,How do I parse JSON in Python?
+#                  2,LINQ group by in C#
+curl -X POST "http://127.0.0.1:8000/predict/batch?threshold=0.2" -F "file=@questions.csv"
+# {"predictions":[{"question":"How do I parse JSON in Python?","tfidf":[{"tag":"python","confidence":1.0}],"bert":null},
+#                 {"question":"LINQ group by in C#","tfidf":[{"tag":"c#","confidence":1.0}],"bert":null}]}
 ```
 
-Une Question vide, de plus de 1 000 caractères, ou un lot vide ou de plus de 256 Questions est refusé avec une erreur 422.
+Le CSV doit être en UTF-8 (BOM accepté), avec une ligne d'en-tête contenant `question` ; les autres colonnes sont ignorées, comme les lignes vides. Sont refusés avec une erreur 422 : une Question vide ou de plus de 1 000 caractères, un lot vide ou de plus de 256 Questions, un CSV sans colonne `question` ou mal encodé, un `threshold` hors de [0, 1] ou un `top_k` < 1. Un fichier de plus de 2 Mo est refusé avec une erreur 413.
 
 ### Sans le paquet `tagging`
 
@@ -147,26 +175,26 @@ print(decide(proba, meta["bert"]["threshold"]))
 pytest
 ```
 
-Ils couvrent le découpage des données, la règle de décision, les métriques, les checkpoints BERT, l'API et le frontend Streamlit.
+Ils couvrent le découpage des données, la règle de décision, les métriques, les checkpoints BERT, l'API, son client, le frontend Streamlit (contre une vraie API lancée dans un thread) et `serve.py`.
 
 ## 4. Déploiement sur Render
 
-Le frontend Streamlit est déployé sur [Render](https://render.com) (offre Free) par le blueprint [render.yaml](render.yaml).
+L'app Streamlit et l'API sont déployées ensemble, en **un seul service** [Render](https://render.com) (offre Free), par le blueprint [render.yaml](render.yaml) : l'app à la racine de l'URL du service, l'API sous `/api` (doc sur `/api/docs`).
 
-**Seul TF-IDF + LR est servi.** L'offre Free donne 512 Mo de RAM, et le service avec BERT en occupe ≈ 1,2 Go (BERT fp32 seul : 440 Mo). Le déploiement définit donc `TAGGING_BERT=0` : BERT n'est pas chargé et l'app masque sa colonne. TF-IDF est de toute façon le Modèle recommandé (meilleure micro-F1 et macro-F1, latence plus faible).
+**Seul TF-IDF + LR est servi.** L'offre Free donne 512 Mo de RAM, et le service avec BERT en occupe ≈ 1,2 Go (BERT fp32 seul : 440 Mo). Le déploiement définit donc `TAGGING_BERT=0` : BERT n'est pas chargé, `/api/health` indique `"bert": false` et l'app le marque « indisponible ici ». TF-IDF est de toute façon le Modèle recommandé (meilleure micro-F1 et macro-F1, latence plus faible).
 
 Ce que fait Render à chaque push sur `main` :
 
-1. installe [requirements-deploy.txt](requirements-deploy.txt) : Streamlit et scikit-learn, sans PyTorch ni Transformers ;
+1. installe [requirements-deploy.txt](requirements-deploy.txt) : Streamlit, FastAPI et scikit-learn, sans PyTorch ni Transformers ;
 2. `python scripts/fetch_models.py` télécharge l'archive désignée par `deploy.models_url` de [configs/config.yaml](configs/config.yaml) (une release GitHub) et n'en extrait que le `.joblib` TF-IDF et les métadonnées ;
-3. lance `streamlit run streamlit_app.py --server.port $PORT --server.address 0.0.0.0 --server.headless true` ; le health check de Render interroge `/_stcore/health`.
+3. lance `streamlit run serve.py --server.port $PORT --server.address 0.0.0.0 --server.headless true` ; le health check de Render interroge `/api/health`, qui ne répond qu'une fois les Modèles chargés.
 
 Mise en place (une seule fois) : sur le dashboard Render, **New → Blueprint**, choisir ce repo GitHub, valider. L'offre Free met le service en veille après 15 min sans requête ; le premier appel suivant prend alors ≈ 1 min.
 
 Pour reproduire le déploiement en local :
 
 ```bash
-TAGGING_BERT=0 streamlit run streamlit_app.py   # PowerShell : $env:TAGGING_BERT="0"
+TAGGING_BERT=0 streamlit run serve.py   # PowerShell : $env:TAGGING_BERT="0"
 ```
 
 ## 5. Réentraîner TF-IDF sur de nouvelles données
@@ -195,7 +223,7 @@ Sans `--publish`, la commande s'arrête après l'étape 5 : pour regarder les sc
 
 Une Question dont le titre existe déjà dans une source précédente n'est gardée qu'une fois.
 
-**BERT** : si le nouveau corpus change le Vocabulaire, l'ancien BERT ne correspond plus aux Tags. L'export le retire alors des métadonnées et l'API répond `"bert": null` et l'app Streamlit masque la colonne BERT, en local comme sur Render. Pour le réintégrer : `bert` puis `export` (sans `--models tfidf`).
+**BERT** : si le nouveau corpus change le Vocabulaire, l'ancien BERT ne correspond plus aux Tags. L'export le retire alors des métadonnées et l'API répond `"bert": null` (et `/health` indique `"bert": false`) et l'app Streamlit marque BERT « indisponible ici » dans la liste des Modèles, en local comme sur Render. Pour le réintégrer : `bert` puis `export` (sans `--models tfidf`).
 
 **Revenir en arrière** : remettre l'URL de la release précédente dans `deploy.models_url`, commit, push.
 
@@ -207,8 +235,9 @@ Une Question dont le titre existe déjà dans une source précédente n'est gard
 configs/config.yaml   hyperparamètres, découpage, chemins
 data/                 corpus Stack Overflow : stackoverflow_posts.csv (format long), stackoverflow_questions.csv (wide, récent)
 notebooks/            exploration des données
-src/tagging/          code : données, Baselines, TF-IDF, BERT, décision, évaluation, CLI, API
-streamlit_app.py      frontend Streamlit (déployé sur Render)
+src/tagging/          code : données, Baselines, TF-IDF, BERT, décision, évaluation, CLI, API et son client
+serve.py              app Streamlit + API sur un seul serveur (déployé sur Render)
+streamlit_app.py      frontend Streamlit, client de l'API
 tests/                tests unitaires
 scripts/              téléchargement des Modèles depuis la release (build Render)
 results/              scores de validation et de test (JSON), logs d'entraînement

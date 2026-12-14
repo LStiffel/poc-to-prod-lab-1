@@ -51,7 +51,7 @@ def test_predictor_serves_tfidf_only_when_metadata_has_no_bert(paths):
     pred = Predictor(paths["metadata"])  # use_bert=True par défaut, mais rien à charger
     assert pred.bert is None
     [p] = pred.predict(["python list"])
-    assert p["question"] == "python list" and "python" in p["tfidf"] and p["bert"] is None
+    assert p["question"] == "python list" and "python" in [t["tag"] for t in p["tfidf"]] and p["bert"] is None
 
 
 def test_package_models_uses_release_paths(tmp_path, monkeypatch):

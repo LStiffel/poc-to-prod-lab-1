@@ -1,4 +1,4 @@
-# Dépendances du frontend Streamlit servi sans BERT (TAGGING_BERT=0), pour le déploiement sur Render.
+# Dépendances de serve.py (app Streamlit + API FastAPI) sans BERT (TAGGING_BERT=0), pour le déploiement sur Render.
 # Pas de PyTorch ni de Transformers : l'image reste légère et tient dans 512 Mo de RAM.
 # Versions alignées sur requirements.txt (scikit-learn doit être celui qui a écrit le .joblib).
 joblib==1.6.0
@@ -7,3 +7,8 @@ scikit-learn==1.9.1
 scipy==1.18.1
 streamlit==1.68.0
 PyYAML==6.0.4
+fastapi==0.165.2
+starlette==1.10.0
+uvicorn==0.56.0
+httpx==0.29.0
+python-multipart==0.0.34
