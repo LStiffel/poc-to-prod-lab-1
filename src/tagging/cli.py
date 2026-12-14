@@ -4,7 +4,8 @@ Commandes, dans l'ordre :
   data       statistiques du corpus après nettoyage et découpage
   baselines  scores des Baselines sur la validation
   tfidf      grille TF-IDF sur la validation, sauvegarde du meilleur Modèle et de son seuil
-  bert       réglage du learning rate (1re graine) puis 3 graines, sauvegarde + seuils
+  bert       réglage du learning rate (1re graine) puis 3 graines, sauvegarde + seuils ;
+             checkpoints par run, une commande interrompue reprend où elle s'était arrêtée (--restart : repartir de zéro)
   test       évaluation finale sur le jeu de test (une seule fois)
   export     Modèles livrables nommés (models/<auteur>_*), BERT en fp16
   predict    Tagging de Questions : --question "..." (répétable)
@@ -16,6 +17,7 @@ import argparse
 import itertools
 import json
 import logging
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -114,16 +116,19 @@ def cmd_tfidf(cfg: dict, ds: Dataset, args) -> None:
     print(save_results({"split": "val", "grid": [r for r, _ in runs], "best": best_run}, ROOT / cfg["results_dir"], "tfidf_val"))
 
 
-def _train_bert(cfg: dict, ds: Dataset, lr: float, seed: int):
+def _train_bert(cfg: dict, ds: Dataset, lr: float, seed: int, restart: bool = False):
     from tagging.bert_model import BertTagger
 
     b = cfg["bert"]
     Xtr, Ytr = ds.part("train")
     Xva, Yva = ds.part("val")
+    ckpt = ROOT / b["checkpoint_dir"] / f"bert_lr{lr:g}_seed{seed}"
+    if restart and ckpt.exists():
+        shutil.rmtree(ckpt)
     model = BertTagger(
         num_tags=len(ds.vocabulary), model_name=b["model_name"], max_len=b["max_len"], batch_size=b["batch_size"],
         learning_rate=lr, head_learning_rate=b["head_learning_rate"], max_epochs=b["max_epochs"], patience=b["patience"], seed=seed,
-    ).fit(Xtr, Ytr, Xva, Yva)
+    ).fit(Xtr, Ytr, Xva, Yva, checkpoint_dir=ckpt)
     proba = model.predict_proba(Xva)
     t = tune_threshold(proba, Yva)
     m = tagging_metrics(Yva, decide(proba, t), ds.vocabulary)
@@ -144,7 +149,7 @@ def cmd_bert(cfg: dict, ds: Dataset, args) -> None:
     lr_runs = []
     best = None
     for lr in b["learning_rates"]:
-        run, model = _train_bert(cfg, ds, lr, seeds[0])
+        run, model = _train_bert(cfg, ds, lr, seeds[0], args.restart)
         lr_runs.append(run)
         if best is None or run["val_micro_f1"] > best[0]["val_micro_f1"]:
             best = None  # libère l'ancien meilleur Modèle avant d'en garder un nouveau
@@ -158,7 +163,7 @@ def cmd_bert(cfg: dict, ds: Dataset, args) -> None:
 
     # 2) graines restantes avec le learning rate retenu
     for seed in seeds[1:]:
-        run, model = _train_bert(cfg, ds, best_lr, seed)
+        run, model = _train_bert(cfg, ds, best_lr, seed, args.restart)
         model.save(out / f"bert_seed{seed}")
         seed_runs.append(run)
         del model
@@ -307,18 +312,10 @@ def cmd_export(cfg: dict, ds: Dataset, args) -> None:
 
 def cmd_predict(cfg: dict, ds: Dataset | None, args) -> None:
     """Tagging des Questions passées en argument, par les deux Modèles exportés."""
-    from tagging.bert_model import BertTagger
+    from tagging.predictor import Predictor
 
-    paths = _export_paths(cfg)
-    meta = json.loads(paths["metadata"].read_text(encoding="utf-8"))
-    vocab = meta["vocabulary"]
-    tfidf = joblib.load(paths["tfidf"])
-    bert = BertTagger.load(paths["bert"], max_len=meta["bert"]["max_len"], device="cpu")
-    to_tags = lambda row: [vocab[j] for j in np.flatnonzero(row)]
-    tfidf_pred = decide(tfidf.predict_proba(args.question), meta["tfidf"]["threshold"])
-    bert_pred = decide(bert.predict_proba(args.question), meta["bert"]["threshold"])
-    for q, t, b in zip(args.question, tfidf_pred, bert_pred):
-        print(json.dumps({"question": q, "tfidf": to_tags(t), "bert": to_tags(b)}, ensure_ascii=False))
+    for prediction in Predictor(_export_paths(cfg)["metadata"]).predict(args.question):
+        print(json.dumps(prediction, ensure_ascii=False))
 
 
 COMMANDS = {
@@ -332,6 +329,7 @@ def main(argv=None) -> None:
     parser.add_argument("command", choices=COMMANDS)
     parser.add_argument("--config", type=Path, default=ROOT / "configs" / "config.yaml")
     parser.add_argument("--force", action="store_true", help="test : autoriser une nouvelle évaluation sur le test")
+    parser.add_argument("--restart", action="store_true", help="bert : ignorer les checkpoints et tout réentraîner")
     parser.add_argument("--question", action="append", default=[], help="predict : Question à tagger (répétable)")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")

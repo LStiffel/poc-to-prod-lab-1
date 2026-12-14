@@ -3,6 +3,8 @@ __pycache__/
 *.pyc
 .pytest_cache/
 results/models/
+results/models_v1/
+results/checkpoints/
 results/*.pt
 *.egg-info/
 models/

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import logging
+import os
 import random
 from pathlib import Path
 from typing import Sequence
@@ -23,6 +24,30 @@ def set_seed(seed: int) -> None:
     np.random.seed(seed)
     torch.manual_seed(seed)
     torch.cuda.manual_seed_all(seed)
+
+
+def _save_atomic(obj, path: Path) -> None:
+    """Écrit dans un fichier temporaire puis renomme : une interruption ne laisse jamais un checkpoint à moitié écrit."""
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    torch.save(obj, tmp)
+    os.replace(tmp, path)
+
+
+def _rng_state() -> dict:
+    return {
+        "python": random.getstate(),
+        "numpy": np.random.get_state(),
+        "torch": torch.get_rng_state(),
+        "cuda": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else [],
+    }
+
+
+def _set_rng_state(state: dict) -> None:
+    random.setstate(state["python"])
+    np.random.set_state(state["numpy"])
+    torch.set_rng_state(state["torch"])
+    if state["cuda"] and torch.cuda.is_available():
+        torch.cuda.set_rng_state_all(state["cuda"])
 
 
 class BertTagger:
@@ -63,8 +88,15 @@ class BertTagger:
         Y: np.ndarray,
         val_questions: Sequence[str] | None = None,
         val_Y: np.ndarray | None = None,
+        checkpoint_dir: str | Path | None = None,
     ) -> "BertTagger":
-        """Fine-tuning complet ; arrêt anticipé sur la micro-F1 de validation si fournie."""
+        """Fine-tuning complet ; arrêt anticipé sur la micro-F1 de validation si fournie.
+
+        Avec ``checkpoint_dir``, l'état complet est écrit à la fin de chaque epoch (``last.pt`` : poids,
+        optimizer, scheduler, scaler, générateurs aléatoires, compteurs d'arrêt anticipé, historique) et
+        les meilleurs poids dans ``best.pt``. Relancer ``fit`` avec le même dossier reprend après la
+        dernière epoch terminée ; un run déjà fini n'est pas réentraîné.
+        """
         p = self.params
         set_seed(p["seed"])
         questions = list(questions)
@@ -94,8 +126,36 @@ class BertTagger:
         scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
         generator = torch.Generator().manual_seed(p["seed"])
 
-        best_f1, best_state, epochs_without_gain = -1.0, None, 0
-        for epoch in range(1, p["max_epochs"] + 1):
+        best_f1, best_state, epochs_without_gain, start_epoch, done = -1.0, None, 0, 1, False
+        ckpt_dir = Path(checkpoint_dir) if checkpoint_dir is not None else None
+        signature = {"params": p, "n_train": n, "num_tags": int(labels.shape[1])}
+        if ckpt_dir is not None:
+            ckpt_dir.mkdir(parents=True, exist_ok=True)
+            last = ckpt_dir / "last.pt"
+            if last.exists():
+                # fichier écrit par ce code : weights_only=False nécessaire pour l'état numpy des RNG
+                ckpt = torch.load(last, map_location="cpu", weights_only=False)
+                if ckpt["signature"] != signature:
+                    raise ValueError(
+                        f"{last} vient d'un autre run ({ckpt['signature']} ≠ {signature}) : "
+                        "supprimer le dossier ou utiliser --restart"
+                    )
+                best_f1, epochs_without_gain = ckpt["best_f1"], ckpt["epochs_without_gain"]
+                self.history, done, start_epoch = ckpt["history"], ckpt["done"], ckpt["epoch"] + 1
+                if not done:
+                    self.model.load_state_dict(ckpt["model"])
+                    optimizer.load_state_dict(ckpt["optimizer"])
+                    scheduler.load_state_dict(ckpt["scheduler"])
+                    scaler.load_state_dict(ckpt["scaler"])
+                    generator.set_state(ckpt["generator"])
+                    _set_rng_state(ckpt["rng"])
+                log.info("seed=%s reprise depuis %s (epoch %s terminée%s)", p["seed"], last, ckpt["epoch"],
+                         ", run déjà fini" if done else "")
+                del ckpt
+
+        for epoch in range(start_epoch, p["max_epochs"] + 1):
+            if done:
+                break
             self.model.train()
             order = torch.randperm(n, generator=generator).tolist()
             total_loss = 0.0
@@ -122,16 +182,35 @@ class BertTagger:
             self.history.append(record)
             log.info("seed=%s %s", p["seed"], record)
 
-            if val_questions is None:
-                continue
-            if record["val_micro_f1"] > best_f1:
-                best_f1, epochs_without_gain = record["val_micro_f1"], 0
-                best_state = copy.deepcopy({k: v.detach().cpu() for k, v in self.model.state_dict().items()})
+            # sans validation, le « meilleur » Modèle est celui de la dernière epoch
+            if val_questions is None or record["val_micro_f1"] > best_f1:
+                best_f1, epochs_without_gain = record.get("val_micro_f1", best_f1), 0
+                weights = {k: v.detach().cpu().clone() for k, v in self.model.state_dict().items()}
+                if ckpt_dir is not None:
+                    _save_atomic(weights, ckpt_dir / "best.pt")
+                else:
+                    best_state = weights
             else:
                 epochs_without_gain += 1
-                if epochs_without_gain >= p["patience"]:
-                    break
+            done = epochs_without_gain >= p["patience"] or epoch == p["max_epochs"]
 
+            if ckpt_dir is not None:
+                state = {
+                    "signature": signature, "epoch": epoch, "done": done, "best_f1": best_f1,
+                    "epochs_without_gain": epochs_without_gain, "history": self.history,
+                }
+                if not done:  # un run fini n'a plus besoin de l'optimizer (≈ 2× la taille du modèle)
+                    state.update(
+                        model=self.model.state_dict(), optimizer=optimizer.state_dict(),
+                        scheduler=scheduler.state_dict(), scaler=scaler.state_dict(),
+                        generator=generator.get_state(), rng=_rng_state(),
+                    )
+                _save_atomic(state, ckpt_dir / "last.pt")
+            if done:
+                break
+
+        if ckpt_dir is not None and (ckpt_dir / "best.pt").exists():
+            best_state = torch.load(ckpt_dir / "best.pt", map_location="cpu", weights_only=True)
         if best_state is not None:
             self.model.load_state_dict(best_state)
         return self

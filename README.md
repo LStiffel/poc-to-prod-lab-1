@@ -64,6 +64,8 @@ python -m tagging.cli export      # écrit les modèles livrables dans models/
 
 Les modèles intermédiaires vont dans `results/models/`, les scores dans `results/*.json`. `export` garde la graine BERT la meilleure en validation et vérifie que l'export fp16 donne la même micro-F1.
 
+`bert` écrit un checkpoint par run dans `results/checkpoints/bert_lr<lr>_seed<graine>/` : `last.pt` (état complet à la fin de chaque epoch : poids, optimizer, scheduler, RNG, early stopping) et `best.pt` (meilleurs poids en validation). Si la commande est interrompue, la relancer reprend après la dernière epoch terminée et saute les runs déjà finis ; `--restart` efface les checkpoints et réentraîne tout. Compter ≈ 1,7 Go de disque par run en cours, ≈ 0,45 Go par run fini (l'état de l'optimizer est alors supprimé).
+
 ## 3. Tester les modèles
 
 ### Prédire des Tags
@@ -78,6 +80,32 @@ python -m tagging.cli predict --question "How to parse JSON in Python?" --questi
 ```
 
 Règle de décision commune : on garde les Tags dont la probabilité dépasse le seuil du JSON de métadonnées ; si aucun ne le dépasse, on garde le Tag le plus probable.
+
+### API (FastAPI)
+
+```bash
+python -m uvicorn tagging.api:app --app-dir src --port 8000   # venv activé (voir Installation)
+```
+
+Les Modèles de `models/` sont chargés au démarrage (quelques secondes). Un frontend est servi sur http://127.0.0.1:8000/ : une Question par ligne, il affiche côte à côte les Tags TF-IDF et BERT (en vert ceux prédits par les deux). La documentation interactive est sur http://127.0.0.1:8000/docs. Pour utiliser un autre fichier de métadonnées, définir `TAGGING_METADATA`.
+
+| Route | Corps | Réponse |
+|---|---|---|
+| `POST /predict/single` | `{"question": "..."}` | `{"question", "tfidf": [Tags], "bert": [Tags]}` |
+| `POST /predict/batch` | `{"questions": ["...", ...]}` (1 à 256) | `{"predictions": [...]}`, dans l'ordre reçu |
+
+```bash
+curl -X POST http://127.0.0.1:8000/predict/single -H "Content-Type: application/json" \
+     -d '{"question": "How to center a div with CSS?"}'
+# {"question":"How to center a div with CSS?","tfidf":["html","css"],"bert":["css"]}
+
+curl -X POST http://127.0.0.1:8000/predict/batch -H "Content-Type: application/json" \
+     -d '{"questions": ["NullPointerException in Java Android app", "LINQ group by in C#"]}'
+# {"predictions":[{"question":"NullPointerException in Java Android app","tfidf":["java","android"],"bert":["java","android"]},
+#                 {"question":"LINQ group by in C#","tfidf":["c#","linq"],"bert":["c#","linq"]}]}
+```
+
+Une Question vide, de plus de 1 000 caractères, ou un lot vide ou de plus de 256 Questions est refusé avec une erreur 422.
 
 ### Sans le paquet `tagging`
 
@@ -111,7 +139,7 @@ print(decide(proba, meta["bert"]["threshold"]))
 pytest
 ```
 
-Ils couvrent le découpage des données, la règle de décision et les métriques.
+Ils couvrent le découpage des données, la règle de décision, les métriques, les checkpoints BERT et l'API.
 
 ## Structure
 
@@ -119,7 +147,7 @@ Ils couvrent le découpage des données, la règle de décision et les métrique
 configs/config.yaml   hyperparamètres, découpage, chemins
 data/                 corpus Stack Overflow (titres + Tags)
 notebooks/            exploration des données
-src/tagging/          code : données, Baselines, TF-IDF, BERT, décision, évaluation, CLI
+src/tagging/          code : données, Baselines, TF-IDF, BERT, décision, évaluation, CLI, API
 tests/                tests unitaires
 results/              scores de validation et de test (JSON), logs d'entraînement
 models/               modèles exportés (non versionné, voir « Obtenir les modèles »)

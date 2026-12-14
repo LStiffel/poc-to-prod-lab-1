@@ -21,6 +21,7 @@ bert:
   max_epochs: 10
   patience: 3
   seeds: [0, 1, 2]
+  checkpoint_dir: results/checkpoints  # un dossier par run (lr, graine) : last.pt (reprise) + best.pt
 results_dir: results
 export:
   dir: models
