@@ -23,7 +23,7 @@ Les Modèles exportés sont chargés une fois au démarrage. Par défaut, le fic
 est celui de ``configs/config.yaml`` (``models/<auteur>_metadata.json``) ; la variable
 d'environnement ``TAGGING_METADATA`` permet d'en donner un autre.
 
-``TAGGING_MODELS=tfidf`` ne charge que les Modèles listés (ids séparés par des virgules) : les autres
+Sont servis les Modèles ``enabled`` des métadonnées. ``TAGGING_MODELS=tfidf,bert`` remplace ce choix et ne charge que les Modèles listés (ids séparés par des virgules) : les autres
 restent au catalogue, non servis (déploiement sur Render Free, 512 Mo de RAM).
 """
 
@@ -79,7 +79,7 @@ class ModelInfo(BaseModel):
     label: str
     description: str
     recommended: bool
-    served: bool = Field(description="Faux si le Modèle n'est pas chargé sur ce déploiement (TAGGING_MODELS)")
+    served: bool = Field(description="Faux si le Modèle n'est pas chargé sur ce déploiement (enabled dans les métadonnées, ou TAGGING_MODELS)")
     threshold: float = Field(description="Seuil de confiance réglé sur la validation")
 
 

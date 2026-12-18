@@ -44,15 +44,52 @@ def fit_tfidf(path):
 def test_previous_bert_is_kept_only_for_the_same_vocabulary(paths, legacy):
     paths["bert"].mkdir()
     write_metadata(paths, ["python", "java"], legacy=legacy)
-    assert cli._previous_bert_section(paths, ["python", "java"])["threshold"] == 0.4
-    assert cli._previous_bert_section(paths, ["java", "python"]) is None  # ordre des sorties différent
-    assert cli._previous_bert_section(paths, ["python", "rust"]) is None
+    kept = cli._previous_sections(paths, ["python", "java"])
+    assert list(kept) == ["bert"] and kept["bert"]["threshold"] == 0.4 and kept["bert"]["enabled"] is False
+    assert cli._previous_sections(paths, ["java", "python"]) == {}  # ordre des sorties différent
+    assert cli._previous_sections(paths, ["python", "rust"]) == {}
 
 
-def test_previous_bert_is_dropped_without_export_or_without_its_folder(paths):
-    assert cli._previous_bert_section(paths, ["python"]) is None
+def test_previous_models_are_dropped_without_export_or_without_their_files(paths):
+    assert cli._previous_sections(paths, ["python"]) == {}
     write_metadata(paths, ["python"])
-    assert cli._previous_bert_section(paths, ["python"]) is None  # dossier BERT absent
+    assert cli._previous_sections(paths, ["python"]) == {}  # dossier BERT absent
+
+
+@pytest.mark.parametrize("same_vocabulary", [True, False])
+def test_reexporting_tfidf_keeps_the_other_models_and_packages_them(tmp_path, monkeypatch, same_vocabulary):
+    from types import SimpleNamespace
+
+    import joblib
+
+    from tagging.tfidf_model import TfidfTagger
+
+    monkeypatch.setattr(cli, "ROOT", tmp_path)
+    monkeypatch.setattr(cli, "data_fingerprint", lambda cfg: "new")
+    src = tmp_path / "results"
+    src.mkdir()
+    monkeypatch.setattr(cli, "models_dir", lambda cfg: src)
+    (src / "tfidf.json").write_text(json.dumps({"threshold": 0.2, "params": {}, "val_micro_f1": 0.6}), encoding="utf-8")
+    fit_tfidf(tmp_path / "new.joblib")
+    monkeypatch.setattr(TfidfTagger, "load", lambda path: SimpleNamespace(pipeline=joblib.load(tmp_path / "new.joblib")))
+
+    cfg = {"export": {"dir": "models", "author": "a"}}
+    paths = cli._export_paths(cfg)
+    paths["metadata"].parent.mkdir()
+    svm = {"kind": "sklearn", "file": "a_svm.joblib", "threshold": 0.9, "label": "SVM", "enabled": True}
+    fit_tfidf(paths["metadata"].parent / "a_svm.joblib")
+    write_metadata(paths, ["python", "java"], with_bert=False, extra={"svm": svm})
+
+    vocabulary = ["python", "java"] if same_vocabulary else ["python", "rust"]
+    exported = cli.cmd_export(cfg, SimpleNamespace(vocabulary=vocabulary), SimpleNamespace(models="tfidf"))
+    models = json.loads(paths["metadata"].read_text(encoding="utf-8"))["models"]
+    names = zipfile.ZipFile(cli.package_models(exported, tmp_path / "dist" / "models.zip")).namelist()
+    assert models["tfidf"]["threshold"] == 0.2  # TF-IDF est bien le nouveau
+    if same_vocabulary:
+        assert models["svm"] == svm and "models/a_svm.joblib" in names
+        assert Predictor(paths["metadata"]).served == ["tfidf", "svm"]
+    else:
+        assert list(models) == ["tfidf"] and "models/a_svm.joblib" not in names
 
 
 def test_predictor_serves_the_models_of_the_metadata(paths):
@@ -81,6 +118,15 @@ def test_models_not_enabled_stay_in_the_catalog_unloaded(paths):
     write_metadata(paths, ["python", "java"])  # BERT au catalogue, son dossier absent : il ne doit pas être chargé
     pred = Predictor(paths["metadata"], models={"tfidf"})
     assert pred.served == ["tfidf"] and pred.catalog["bert"]["served"] is False
+
+
+def test_enabled_in_the_metadata_chooses_the_served_models(paths):
+    fit_tfidf(paths["tfidf"])
+    off = {"kind": "sklearn", "file": paths["tfidf"].name, "threshold": 0.9, "enabled": False}
+    write_metadata(paths, ["python", "java"], with_bert=False, extra={"off": off})
+    pred = Predictor(paths["metadata"])
+    assert pred.served == ["tfidf"] and pred.catalog["off"]["served"] is False
+    assert Predictor(paths["metadata"], models={"off"}).served == ["off"]  # un choix explicite l'emporte
 
 
 def test_legacy_metadata_is_read(paths):

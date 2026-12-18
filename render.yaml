@@ -1,5 +1,5 @@
 # Blueprint Render : un seul service, l'app Streamlit (à la racine) et l'API de Tagging (sous /api), via serve.py.
-# TF-IDF seul (TAGGING_MODELS) : BERT ne tient pas dans les 512 Mo de l'offre Free.
+# Modèles servis : ceux qui sont « enabled » dans les métadonnées de la release (pas BERT : 512 Mo de RAM en offre Free).
 services:
   - type: web
     name: stackoverflow-tagging
@@ -12,5 +12,3 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.13.5
-      - key: TAGGING_MODELS
-        value: tfidf  # Modèles chargés ; les autres restent au catalogue, non servis

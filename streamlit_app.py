@@ -7,8 +7,8 @@ Pour viser une API lancée ailleurs : ``TAGGING_API_URL=http://hôte:port stream
 Les Modèles proposés sont ceux du catalogue de l'API (``/models``) : aucun n'est écrit ici, un Modèle ajouté
 aux métadonnées apparaît sans modifier l'app. Une Question par ligne, ou un fichier CSV (colonne ``question``)
 envoyé tel quel à ``/predict/batch`` ; affiche côte à côte les Tags de chaque Modèle choisi (en vert ceux
-prédits par plusieurs Modèles), avec leur confiance. L'app demande à l'API tous les Tags avec leur confiance, une fois par Modèle ; les
-sliders de la barre latérale (seuil de confiance, nombre maximum de Tags) les filtrent sans rappeler l'API. Les Tags affichés se téléchargent en CSV.
+prédits par plusieurs Modèles, en gris ceux qui sont sous le seuil), avec leur confiance. L'app demande à l'API tous les Tags avec leur confiance, une fois par Modèle ; les
+sliders de la barre latérale (seuil de confiance, nombre maximum de Tags) les trient sans rappeler l'API. Les Tags retenus (hors gris) se téléchargent en CSV.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from tagging.client import ApiClient, ApiError, default_api_url, filter_tags, to
 
 DEFAULT_TOP_K = 5
 MAX_TOP_K = 10
-COLORS = ["blue", "violet", "orange", "red", "gray"]  # une par Modèle, dans l'ordre du catalogue ; vert : Tag partagé
+COLORS = ["blue", "violet", "orange", "red", "yellow"]  # une par Modèle, dans l'ordre du catalogue ; vert : Tag partagé, gris : sous le seuil
 EXAMPLES = [
     "How do I parse JSON in Python?",
     "How to center a div with CSS?",
@@ -52,12 +52,15 @@ def model_title(info: dict) -> str:
     return info["label"] + (" (recommandé)" if info["recommended"] else "")
 
 
-def badges(tags: list[dict], other: list[dict], color: str, show_confidence: bool) -> str:
+def badges(tags: list[dict], below: list[dict], other: list[dict], color: str, show_confidence: bool) -> str:
+    """Tags retenus (``tags``), en vert s'ils le sont aussi par un autre Modèle (``other``), puis en gris les
+    Tags suivants, sous le seuil (``below``)."""
     if not tags:
         return "—"
     others = {t["tag"] for t in other}
     label = lambda t: f"{t['tag']} · {t['confidence']:.0%}" if show_confidence else t["tag"]
-    return " ".join(f":{'green' if t['tag'] in others else color}-badge[{label(t)}]" for t in tags)
+    colored = [("green" if t["tag"] in others else color, t) for t in tags] + [("gray", t) for t in below]
+    return " ".join(f":{c}-badge[{label(t)}]" for c, t in colored)
 
 
 def reset_settings(catalog: dict[str, dict]) -> None:
@@ -119,15 +122,15 @@ with st.sidebar:
         st.session_state.setdefault(f"{m}_threshold", catalog[m]["threshold"])
         st.slider(
             f"Seuil de confiance {catalog[m]['label']}", 0.0, 1.0, step=0.01, key=f"{m}_threshold",
-            help=f"Tags de probabilité ≥ seuil. Seuil réglé sur la validation : {catalog[m]['threshold']:.2f}.",
+            help=f"Tags de probabilité ≥ seuil ; les autres sont en gris. Seuil réglé sur la validation : {catalog[m]['threshold']:.2f}.",
         )
     st.session_state.setdefault("top_k", DEFAULT_TOP_K)
-    st.slider("Nombre maximum de Tags par Question", 1, MAX_TOP_K, step=1, key="top_k")
+    st.slider("Nombre maximum de Tags par Question", 1, MAX_TOP_K, step=1, key="top_k", help="Tags en gris compris.")
     st.toggle("Afficher la confiance", value=True, key="show_confidence")
     st.button("Seuils réglés par défaut", on_click=reset_settings, args=(catalog,), width="stretch")
     st.caption(
-        "Le Tag le plus probable est toujours affiché, même sous le seuil : un Tagging n'est jamais vide. "
-        "Les sliders filtrent les résultats déjà calculés, sans rappeler l'API."
+        "En gris : les Tags sous le seuil, non retenus. Le Tag le plus probable est toujours retenu, même sous le "
+        "seuil : un Tagging n'est jamais vide. Les sliders trient les résultats déjà calculés, sans rappeler l'API."
     )
 
     st.header("API")
@@ -139,7 +142,7 @@ def clear() -> None:
 
 
 def results_csv(questions: list[str], tags: dict[str, list[list[dict]]]) -> bytes:
-    """Les Tags affichés (après seuil et nombre maximum), une colonne par Modèle, Tags séparés par des espaces."""
+    """Les Tags retenus (après seuil et nombre maximum, sans les gris), une colonne par Modèle, Tags séparés par des espaces."""
     return to_csv_rows(
         ["question", *tags],
         [[q, *(" ".join(t["tag"] for t in tags[m][i]) for m in tags)] for i, q in enumerate(questions)],
@@ -211,18 +214,20 @@ if results and models:
     top_k, show_confidence = st.session_state.top_k, st.session_state.show_confidence
     thresholds = {m: st.session_state[f"{m}_threshold"] for m in models}
     tags = {m: [filter_tags(t, thresholds[m], top_k) for t in results["tags"][m]] for m in models}
+    # les Tags sont triés par confiance : ceux sous le seuil suivent les retenus, jusqu'au nombre maximum
+    below = {m: [t[len(kept):top_k] for t, kept in zip(results["tags"][m], tags[m])] for m in models}
 
     plural = "s" if len(questions) > 1 else ""
     source = f" depuis {results['filename']}" if results["from_file"] else ""
     st.success(f"{len(questions)} Question{plural} taguée{plural}{source} en {results['ms']} ms")
     st.download_button(
         "Télécharger les Tags (CSV)", results_csv(questions, tags), file_name="tags.csv", mime="text/csv",
-        help="Les Tags affichés, avec le seuil et le nombre maximum de Tags choisis.",
+        help="Les Tags retenus avec le seuil et le nombre maximum de Tags choisis, sans ceux en gris.",
     )
 
     several = len(models) > 1
-    if several:
-        st.caption(" ".join([":green-badge[plusieurs Modèles]", *(f":{colors[m]}-badge[{catalog[m]['label']} seul]" for m in models)]))
+    legend = [":green-badge[plusieurs Modèles]", *(f":{colors[m]}-badge[{catalog[m]['label']} seul]" for m in models)] if several else []
+    st.caption(" ".join([*legend, ":gray-badge[sous le seuil]"]))
     widths = [5, *[6 / len(models)] * len(models)]
     header = st.columns(widths)
     header[0].markdown("**Question**")
@@ -234,4 +239,4 @@ if results and models:
         row[0].text(q)
         for col, m in zip(row[1:], models):
             other = [t for o in models if o != m for t in tags[o][i]]
-            col.markdown(badges(tags[m][i], other, colors[m], show_confidence))
+            col.markdown(badges(tags[m][i], below[m][i], other, colors[m], show_confidence))

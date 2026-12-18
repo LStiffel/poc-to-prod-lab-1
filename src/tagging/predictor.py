@@ -5,12 +5,14 @@ métadonnées écrit par ``export``, une entrée par Modèle :
 
     "models": {
       "tfidf": {"kind": "sklearn", "file": "..._tfidf.joblib", "threshold": 0.11,
-                "label": "TF-IDF + LR", "description": "...", "recommended": true},
-      "bert":  {"kind": "hf", "dir": "..._bert", "max_len": 64, "threshold": 0.42, "label": "BERT fine-tuné", ...}
+                "label": "TF-IDF + LR", "description": "...", "recommended": true, "enabled": true},
+      "bert":  {"kind": "hf", "dir": "..._bert", "max_len": 64, "threshold": 0.42, "label": "BERT fine-tuné",
+                "enabled": false, ...}
     }
 
 ``kind`` choisit la façon de charger le Modèle (``LOADERS``) : ajouter un Modèle d'un type déjà connu ne
 demande qu'une entrée dans les métadonnées ; un nouveau type, une fonction de chargement de plus.
+``enabled`` (vrai par défaut) dit si le Modèle est servi ; faux, il reste au catalogue sans être chargé.
 """
 
 from __future__ import annotations
@@ -49,9 +51,9 @@ LOADERS: dict[str, Callable[[Path, dict, str], ProbaModel]] = {"sklearn": _load_
 
 # Métadonnées écrites avant la section ``models`` (release v1.1 : sections ``tfidf`` et ``bert`` à la racine)
 _LEGACY = {
-    "tfidf": {"kind": "sklearn", "label": "TF-IDF + LR", "recommended": True,
+    "tfidf": {"kind": "sklearn", "label": "TF-IDF + LR", "recommended": True, "enabled": True,
               "description": "TF-IDF (mots et caractères) + Régression Logistique One-vs-Rest"},
-    "bert": {"kind": "hf", "label": "BERT fine-tuné", "recommended": False,
+    "bert": {"kind": "hf", "label": "BERT fine-tuné", "recommended": False, "enabled": False,
              "description": "bert-base-uncased fine-tuné"},
 }
 
@@ -72,17 +74,28 @@ def default_metadata_path() -> Path:
 
 
 def enabled_models() -> set[str] | None:
-    """Modèles à charger d'après ``TAGGING_MODELS`` (ids séparés par des virgules, ex. ``tfidf`` sur Render
-    Free, 512 Mo de RAM) ; None (variable absente) : tous les Modèles des métadonnées."""
+    """Modèles à charger d'après ``TAGGING_MODELS`` (ids séparés par des virgules, ex. ``tfidf,bert``), qui
+    remplace ``enabled`` ; None (variable absente) : les Modèles ``enabled`` des métadonnées."""
     value = os.environ.get("TAGGING_MODELS")
     return None if value is None else {m.strip() for m in value.split(",") if m.strip()}
+
+
+def model_path(section: dict) -> str:
+    """Fichier (``file``) ou dossier (``dir``) d'un Modèle, relatif au dossier des métadonnées."""
+    return section["file"] if "file" in section else section["dir"]
+
+
+def models_to_load(sections: dict[str, dict], models: Collection[str] | None = None) -> list[str]:
+    """Modèles à charger, dans l'ordre des métadonnées : ceux de ``models``, ou (None) ceux qui sont ``enabled``.
+    Même règle pour l'API et pour scripts/fetch_models.py, qui ne télécharge que ces Modèles."""
+    return [m for m, s in sections.items() if (s.get("enabled", True) if models is None else m in models)]
 
 
 class Predictor:
     """Les Modèles décrits par le fichier de métadonnées, avec leurs seuils réglés sur la validation.
 
-    ``models`` limite les Modèles chargés (None : tous) ; les autres restent au catalogue, non servis.
-    Sert au déploiement sur une machine à 512 Mo de RAM (BERT et PyTorch ne sont alors pas chargés).
+    ``models`` choisit les Modèles chargés (None : ceux qui sont ``enabled`` dans les métadonnées) ; les autres
+    restent au catalogue, non servis (BERT ne tient pas dans les 512 Mo de RAM du déploiement).
     """
 
     def __init__(self, metadata_path: str | Path, device: str = "cpu", models: Collection[str] | None = None):
@@ -94,8 +107,8 @@ class Predictor:
         if unknown:
             raise ValueError(f"Type de Modèle inconnu dans {metadata_path.name} : {sorted(unknown)} (connus : {sorted(LOADERS)})")
         self.loaded: dict[str, ProbaModel] = {
-            m: LOADERS[s["kind"]](metadata_path.parent, s, device)
-            for m, s in sections.items() if models is None or m in models
+            m: LOADERS[sections[m]["kind"]](metadata_path.parent, sections[m], device)
+            for m in models_to_load(sections, models)
         }
         self.catalog: dict[str, dict] = {
             m: {

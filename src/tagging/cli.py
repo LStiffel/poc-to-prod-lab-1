@@ -347,29 +347,42 @@ def _export_bert(cfg: dict, ds: Dataset, paths: dict[str, Path]) -> dict:
     fp16_f1 = tagging_metrics(Yva, pred, ds.vocabulary)["micro_f1"]
     log.info("BERT graine %s : micro-F1 val fp32 %.4f, export fp16 %.4f", seed, seed_meta["val_micro_f1"], fp16_f1)
     return {"kind": "hf", "label": "BERT fine-tuné", "recommended": False,
+            "enabled": False,  # au catalogue, mais trop gros pour Render Free ; en local : TAGGING_MODELS=tfidf,bert
             "description": f"{cfg['bert']['model_name']} fine-tuné (graine {seed})",
             "dir": paths["bert"].name, "threshold": seed_meta["threshold"], "seed": int(seed),
             "learning_rate": bert_meta["learning_rate"], "max_len": cfg["bert"]["max_len"],
             "val_micro_f1_fp32": seed_meta["val_micro_f1"], "val_micro_f1_fp16": fp16_f1}
 
 
-def _previous_bert_section(paths: dict[str, Path], vocabulary: list[str]) -> dict | None:
-    """Section BERT de l'export précédent, si ce BERT reste valable : même vocabulaire (ordre des sorties compris)."""
+def _previous_sections(paths: dict[str, Path], vocabulary: list[str]) -> dict[str, dict]:
+    """Sections des Modèles déjà exportés autres que TF-IDF (BERT, Modèles ajoutés à la main), à garder telles
+    quelles. Un Modèle est retiré, avec un avertissement, si le Vocabulaire a changé (ordre des sorties compris)
+    ou si son fichier est absent."""
     if not paths["metadata"].exists():
-        return None
-    from tagging.predictor import model_sections
+        return {}
+    from tagging.predictor import model_path, model_sections
 
     previous = json.loads(paths["metadata"].read_text(encoding="utf-8"))
-    sections = model_sections(previous)
-    if "bert" not in sections or previous["vocabulary"] != vocabulary or not paths["bert"].exists():
-        return None
-    return sections["bert"]
+    sections = {m: s for m, s in model_sections(previous).items() if m != "tfidf"}
+    if sections and previous["vocabulary"] != vocabulary:
+        log.warning("Vocabulaire différent de celui de l'export précédent : %s retiré(s) des métadonnées. "
+                    "Réentraîner ces Modèles sur le nouveau Vocabulaire pour les réintégrer.", ", ".join(sections))
+        return {}
+    kept = {}
+    for m, s in sections.items():
+        if (paths["metadata"].parent / model_path(s)).exists():
+            kept[m] = s
+        else:
+            log.warning("Modèle %s retiré des métadonnées : %s est absent.", m, model_path(s))
+    if "bert" in kept:
+        kept["bert"] = {"enabled": False, **kept["bert"]}  # exports antérieurs à enabled : non servi
+    return kept
 
 
 def cmd_export(cfg: dict, ds: Dataset, args) -> list[Path]:
-    """Exporte les Modèles livrables. ``--models tfidf`` : réexporte TF-IDF seul ; le BERT déjà exporté
-    est gardé s'il a le même vocabulaire, sinon les métadonnées n'ont plus de section BERT (l'API renvoie
-    alors BERT comme non servi)."""
+    """Exporte les Modèles livrables. ``--models tfidf`` : réexporte TF-IDF seul, sans BERT. Les autres Modèles
+    déjà dans les métadonnées sont gardés si le Vocabulaire n'a pas changé (``_previous_sections``)."""
+    from tagging.predictor import model_path
     from tagging.tfidf_model import TfidfTagger
 
     src, paths = models_dir(cfg), _export_paths(cfg)
@@ -378,24 +391,19 @@ def cmd_export(cfg: dict, ds: Dataset, args) -> list[Path]:
     tfidf_meta = json.loads((src / "tfidf.json").read_text(encoding="utf-8"))
     tfidf = TfidfTagger.load(src / "tfidf.joblib")
 
+    others = _previous_sections(paths, ds.vocabulary)
     if args.models == "all":
-        bert_section = _export_bert(cfg, ds, paths)
-    else:
-        bert_section = _previous_bert_section(paths, ds.vocabulary)
-        if bert_section is None:
-            log.warning("Vocabulaire différent de celui du BERT exporté : BERT retiré des métadonnées "
-                        "(l'API ne servira que TF-IDF). Relancer bert puis export pour le réintégrer.")
+        others["bert"] = _export_bert(cfg, ds, paths)
     joblib.dump(tfidf.pipeline, paths["tfidf"])  # rechargeable avec scikit-learn seul
 
     # section models : catalogue lu par le Predictor, l'API (GET /models) et l'app Streamlit
     models = {
-        "tfidf": {"kind": "sklearn", "label": "TF-IDF + LR", "recommended": True,
+        "tfidf": {"kind": "sklearn", "label": "TF-IDF + LR", "recommended": True, "enabled": True,
                   "description": "TF-IDF (mots et caractères) + Régression Logistique One-vs-Rest",
                   "file": paths["tfidf"].name, "threshold": tfidf_meta["threshold"], "params": tfidf_meta["params"],
                   "val_micro_f1": tfidf_meta["val_micro_f1"]},
+        **others,
     }
-    if bert_section is not None:
-        models["bert"] = bert_section
     metadata = {
         "vocabulary": ds.vocabulary,
         "data_fingerprint": data_fingerprint(cfg),
@@ -403,7 +411,8 @@ def cmd_export(cfg: dict, ds: Dataset, args) -> list[Path]:
         "decision_rule": "Tags de probabilité >= threshold ; si aucun, le Tag le plus probable.",
     }
     paths["metadata"].write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
-    exported = [paths["metadata"], paths["tfidf"]] + ([paths["bert"]] if bert_section is not None else [])
+    # sans doublon : deux Modèles peuvent partager un fichier
+    exported = list(dict.fromkeys([paths["metadata"], *(paths["metadata"].parent / model_path(s) for s in models.values())]))
     for p in exported:
         print(p)
     return exported
@@ -460,7 +469,7 @@ def cmd_retrain_tfidf(cfg: dict, ds: Dataset, args) -> None:
         f"Test : micro-F1 {t['micro_f1']:.3f}, macro-F1 {t['macro_f1']:.3f}, {t['latency_ms_cpu']:.1f} ms / Question (CPU).",
         *[f"- {s} : micro-F1 {v['micro_f1']:.3f} ({v['questions']} Questions)" for s, v in t["per_source"].items()],
         "",
-        "BERT inclus." if any(p.is_dir() for p in exported) else "BERT non inclus (vocabulaire différent) : l'API ne sert que TF-IDF.",
+        "Modèles de l'archive : " + ", ".join(json.loads(_export_paths(cfg)["metadata"].read_text(encoding="utf-8"))["models"]) + ".",
     ])
     _run("gh", "release", "create", args.publish, str(archive), "--title", args.publish, "--notes", notes)
     url = f"{_run('gh', 'repo', 'view', '--json', 'url', '-q', '.url')}/releases/download/{args.publish}/models.zip"
@@ -479,10 +488,10 @@ def cmd_retrain_tfidf(cfg: dict, ds: Dataset, args) -> None:
 
 
 def cmd_predict(cfg: dict, ds: Dataset | None, args) -> None:
-    """Tagging des Questions passées en argument, par tous les Modèles exportés."""
-    from tagging.predictor import Predictor
+    """Tagging des Questions passées en argument, par les Modèles servis (``enabled``, ou ``TAGGING_MODELS``)."""
+    from tagging.predictor import Predictor, enabled_models
 
-    for prediction in Predictor(_export_paths(cfg)["metadata"]).predict(args.question):
+    for prediction in Predictor(_export_paths(cfg)["metadata"], models=enabled_models()).predict(args.question):
         print(json.dumps(prediction, ensure_ascii=False))
 
 

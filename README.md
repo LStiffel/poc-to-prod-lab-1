@@ -79,7 +79,7 @@ python -m tagging.cli predict --question "How to parse JSON in Python?" --questi
 {"question": "LINQ group by in C#", "tags": {"tfidf": [{"tag": "c#", "confidence": 1.0}]}}
 ```
 
-Une clé de `tags` par Modèle des métadonnées (ici TF-IDF seul : le BERT exporté avait un autre Vocabulaire, voir §5).
+Une clé de `tags` par Modèle servi (ici TF-IDF seul : le BERT exporté avait un autre Vocabulaire, voir §5).
 
 Règle de décision commune : on garde les Tags dont la probabilité dépasse le seuil du JSON de métadonnées ; si aucun ne le dépasse, on garde le Tag le plus probable.
 
@@ -97,9 +97,9 @@ streamlit run serve.py   # venv activé (voir Installation)
 | http://localhost:8501/api/docs | documentation interactive de l'API (Swagger), aussi accessible par un lien dans la barre latérale |
 | http://localhost:8501/api/health, `/api/predict/...` | routes de l'API (voir plus bas) |
 
-L'app Streamlit est un **client de l'API** : elle ne charge aucun Modèle, elle envoie les Questions saisies à `/api/predict/batch` (en CSV), ou, dans l'onglet « Importer un fichier CSV », le fichier choisi tel quel (colonne `question`, mêmes règles que l'API ci-dessous) ; les Tags affichés se téléchargent en CSV. La liste des Modèles proposés vient de `/api/models` : **aucun Modèle n'est écrit dans le code de l'app**, un Modèle ajouté aux métadonnées y apparaît sans la modifier (voir « Ajouter un Modèle »). Les Modèles ne sont chargés qu'une fois, par l'API, au démarrage. Pour viser une API lancée ailleurs : `TAGGING_API_URL=http://hôte:port streamlit run streamlit_app.py` ; si l'API est injoignable, l'app l'affiche.
+L'app Streamlit est un **client de l'API** : elle ne charge aucun Modèle, elle envoie les Questions saisies à `/api/predict/batch` (en CSV), ou, dans l'onglet « Importer un fichier CSV », le fichier choisi tel quel (colonne `question`, mêmes règles que l'API ci-dessous) ; les Tags retenus se téléchargent en CSV. La liste des Modèles proposés vient de `/api/models` : **aucun Modèle n'est écrit dans le code de l'app**, un Modèle ajouté aux métadonnées y apparaît sans la modifier (voir « Ajouter un Modèle »). Les Modèles ne sont chargés qu'une fois, par l'API, au démarrage. Pour viser une API lancée ailleurs : `TAGGING_API_URL=http://hôte:port streamlit run streamlit_app.py` ; si l'API est injoignable, l'app l'affiche.
 
-Dans l'app, une Question par ligne (256 max, 1 000 caractères max chacune) : elle affiche côte à côte les Tags de chaque Modèle choisi avec leur confiance, une colonne et une couleur par Modèle, en vert les Tags prédits par plusieurs Modèles. La barre latérale propose une liste à choix multiples des Modèles servis par l'API (tous choisis par défaut) ; ceux du catalogue qui ne sont pas servis sur ce déploiement (sur Render, BERT) sont indiqués en dessous. Chaque Modèle n'est demandé à l'API qu'à sa première sélection. La barre latérale règle aussi l'affichage : un slider de seuil de confiance par Modèle (par défaut, le seuil réglé sur la validation), le nombre maximum de Tags par Question (5 par défaut, 10 max) et l'affichage de la confiance ; l'app demande à l'API tous les Tags avec leur confiance (`threshold=0`), une fois par Modèle, et ces réglages les filtrent sans rappeler l'API.
+Dans l'app, une Question par ligne (256 max, 1 000 caractères max chacune) : elle affiche côte à côte les Tags de chaque Modèle choisi avec leur confiance, une colonne et une couleur par Modèle, en vert les Tags prédits par plusieurs Modèles, en gris les Tags suivants, sous le seuil de confiance (non retenus, absents du CSV téléchargé). La barre latérale propose une liste à choix multiples des Modèles servis par l'API (tous choisis par défaut) ; ceux du catalogue qui ne sont pas servis sur ce déploiement (sur Render, BERT) sont indiqués en dessous. Chaque Modèle n'est demandé à l'API qu'à sa première sélection. La barre latérale règle aussi l'affichage : un slider de seuil de confiance par Modèle (par défaut, le seuil réglé sur la validation), le nombre maximum de Tags par Question (5 par défaut, 10 max, gris compris) et l'affichage de la confiance ; l'app demande à l'API tous les Tags avec leur confiance (`threshold=0`), une fois par Modèle, et ces réglages les trient sans rappeler l'API.
 
 ### API (FastAPI)
 
@@ -156,16 +156,16 @@ La liste des Modèles n'est écrite ni dans l'API ni dans l'app : c'est la secti
 ```json
 "models": {
   "tfidf": {"kind": "sklearn", "file": "STIFFEL_Leopold_tfidf.joblib", "threshold": 0.11,
-            "label": "TF-IDF + LR", "description": "...", "recommended": true},
+            "label": "TF-IDF + LR", "description": "...", "recommended": true, "enabled": true},
   "bert":  {"kind": "hf", "dir": "STIFFEL_Leopold_bert", "max_len": 64, "threshold": 0.42,
-            "label": "BERT fine-tuné", "description": "...", "recommended": false}
+            "label": "BERT fine-tuné", "description": "...", "recommended": false, "enabled": false}
 }
 ```
 
 - **Modèle d'un type déjà connu** (`sklearn` : pipeline joblib avec `predict_proba` ; `hf` : modèle Hugging Face fine-tuné) : déposer ses fichiers dans `models/` et ajouter son entrée. Au redémarrage, l'API le sert, `/models` le liste et l'app le propose, sans modifier de code ;
 - **nouveau type** (ONNX, API distante…) : écrire sa fonction de chargement dans `LOADERS` de [src/tagging/predictor.py](src/tagging/predictor.py), qui renvoie un objet avec `predict_proba(questions) -> (n, 50)`, colonnes dans l'ordre du Vocabulaire.
 
-Le Modèle doit sortir les probabilités des 50 Tags de `vocabulary`, dans cet ordre. `TAGGING_MODELS=tfidf,autre` limite les Modèles chargés (ids séparés par des virgules) ; les autres restent dans `/models` avec `"served": false`. Les métadonnées de la release v1.1 (sections `tfidf` et `bert` à la racine) sont encore lues.
+Le Modèle doit sortir les probabilités des 50 Tags de `vocabulary`, dans cet ordre. `enabled` (vrai par défaut) dit si le Modèle est servi ; BERT est exporté avec `false`. La variable `TAGGING_MODELS=tfidf,bert` remplace ce choix (ids séparés par des virgules), par exemple pour servir BERT en local. Les Modèles non servis restent dans `/models` avec `"served": false`. Les métadonnées de la release v1.1 (sections `tfidf` et `bert` à la racine) sont encore lues.
 
 ### Sans le paquet `tagging`
 
@@ -212,12 +212,12 @@ Ils couvrent le découpage des données, la règle de décision, les métriques,
 
 L'app Streamlit et l'API sont déployées ensemble, en **un seul service** [Render](https://render.com) (offre Free), par le blueprint [render.yaml](render.yaml) : l'app à la racine de l'URL du service, l'API sous `/api` (doc sur `/api/docs`).
 
-**Seul TF-IDF + LR est servi.** L'offre Free donne 512 Mo de RAM, et le service avec BERT en occupe ≈ 1,2 Go (BERT fp32 seul : 440 Mo). Le déploiement définit donc `TAGGING_MODELS=tfidf` : BERT n'est pas chargé, `/api/models` l'indique `"served": false` (s'il est dans les métadonnées) et l'app le signale comme non servi. TF-IDF est de toute façon le Modèle recommandé (meilleure micro-F1 et macro-F1, latence plus faible).
+**Seul TF-IDF + LR est servi.** L'offre Free donne 512 Mo de RAM, et le service avec BERT en occupe ≈ 1,2 Go (BERT fp32 seul : 440 Mo). BERT a donc `"enabled": false` dans les métadonnées : il n'est ni téléchargé ni chargé, `/api/models` l'indique `"served": false` (s'il est dans les métadonnées) et l'app le signale comme non servi. TF-IDF est de toute façon le Modèle recommandé (meilleure micro-F1 et macro-F1, latence plus faible).
 
 Ce que fait Render à chaque push sur `main` :
 
 1. installe [requirements-deploy.txt](requirements-deploy.txt) : Streamlit, FastAPI et scikit-learn, sans PyTorch ni Transformers ;
-2. `python scripts/fetch_models.py` télécharge l'archive désignée par `deploy.models_url` de [configs/config.yaml](configs/config.yaml) (une release GitHub) et n'en extrait que le `.joblib` TF-IDF et les métadonnées ;
+2. `python scripts/fetch_models.py` télécharge l'archive désignée par `deploy.models_url` de [configs/config.yaml](configs/config.yaml) (une release GitHub) et n'en extrait que les métadonnées et les fichiers des Modèles `enabled` (le build échoue s'il en manque un) ;
 3. lance `streamlit run serve.py --server.port $PORT --server.address 0.0.0.0 --server.headless true` ; le health check de Render interroge `/api/health`, qui ne répond qu'une fois les Modèles chargés.
 
 Mise en place (une seule fois) : sur le dashboard Render, **New → Blueprint**, choisir ce repo GitHub, valider. L'offre Free met le service en veille après 15 min sans requête ; le premier appel suivant prend alors ≈ 1 min.
@@ -225,7 +225,8 @@ Mise en place (une seule fois) : sur le dashboard Render, **New → Blueprint**,
 Pour reproduire le déploiement en local :
 
 ```bash
-TAGGING_MODELS=tfidf streamlit run serve.py   # PowerShell : $env:TAGGING_MODELS="tfidf"
+python scripts/fetch_models.py   # remplace les Modèles de models/ par ceux de la release
+streamlit run serve.py
 ```
 
 ## 5. Réentraîner TF-IDF sur de nouvelles données
@@ -254,7 +255,7 @@ Sans `--publish`, la commande s'arrête après l'étape 5 : pour regarder les sc
 
 Une Question dont le titre existe déjà dans une source précédente n'est gardée qu'une fois.
 
-**BERT** : si le nouveau corpus change le Vocabulaire, l'ancien BERT ne correspond plus aux Tags. L'export le retire alors des métadonnées : il disparaît de `/models` et de l'app, en local comme sur Render. Pour le réintégrer : `bert` puis `export` (sans `--models tfidf`).
+**Autres Modèles** (BERT, Modèles ajoutés à la main) : si le Vocabulaire ne change pas, l'export garde leur entrée des métadonnées et leurs fichiers sont dans l'archive publiée. Si le nouveau corpus change le Vocabulaire, leurs sorties ne correspondent plus aux Tags : l'export les retire des métadonnées, avec un avertissement, et ils disparaissent de `/models` et de l'app. Il faut alors les réentraîner ; pour BERT : `bert` puis `export` (sans `--models tfidf`).
 
 **Revenir en arrière** : remettre l'URL de la release précédente dans `deploy.models_url`, commit, push.
 

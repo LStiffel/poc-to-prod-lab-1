@@ -139,7 +139,7 @@ def test_example_buttons_fill_the_text_area(app):
 
 def tfidf_badges(at: AppTest) -> list[str]:
     """Markdown des cellules TF-IDF (celles qui contiennent des badges), une par Question."""
-    return [m.value for m in at.markdown if "-badge[" in m.value and "plusieurs Modèles" not in m.value]
+    return [m.value for m in at.markdown if "-badge[" in m.value and "sous le seuil" not in m.value]
 
 
 def test_sliders_default_to_the_tuned_threshold(app):
@@ -160,11 +160,14 @@ def test_top_k_slider_limits_the_tags_without_new_prediction(app):
     assert cell.count("-badge[") == 1
 
 
-def test_high_threshold_keeps_only_the_most_probable_tag(app):
+def test_tags_below_the_threshold_are_gray(app):
     predict(app, "How do I parse JSON in Python?")
     app.slider(key="tfidf_threshold").set_value(1.0).run()
     [cell] = tfidf_badges(app)
-    assert cell.count("-badge[") == 1 and "python" in cell
+    assert cell.startswith(":blue-badge[python")  # le plus probable est toujours retenu
+    assert cell.count(":blue-badge[") == 1 and cell.count(":gray-badge[") == 4  # 5 Tags au plus, gris compris
+    app.slider(key="tfidf_threshold").set_value(0.0).run()
+    assert ":gray-badge[" not in tfidf_badges(app)[0]
 
 
 def test_confidence_can_be_hidden(app):
