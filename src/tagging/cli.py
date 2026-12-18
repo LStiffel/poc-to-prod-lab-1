@@ -346,7 +346,9 @@ def _export_bert(cfg: dict, ds: Dataset, paths: dict[str, Path]) -> dict:
     pred = decide(exported.predict_proba(Xva), seed_meta["threshold"])
     fp16_f1 = tagging_metrics(Yva, pred, ds.vocabulary)["micro_f1"]
     log.info("BERT graine %s : micro-F1 val fp32 %.4f, export fp16 %.4f", seed, seed_meta["val_micro_f1"], fp16_f1)
-    return {"dir": paths["bert"].name, "threshold": seed_meta["threshold"], "seed": int(seed),
+    return {"kind": "hf", "label": "BERT fine-tuné", "recommended": False,
+            "description": f"{cfg['bert']['model_name']} fine-tuné (graine {seed})",
+            "dir": paths["bert"].name, "threshold": seed_meta["threshold"], "seed": int(seed),
             "learning_rate": bert_meta["learning_rate"], "max_len": cfg["bert"]["max_len"],
             "val_micro_f1_fp32": seed_meta["val_micro_f1"], "val_micro_f1_fp16": fp16_f1}
 
@@ -355,16 +357,19 @@ def _previous_bert_section(paths: dict[str, Path], vocabulary: list[str]) -> dic
     """Section BERT de l'export précédent, si ce BERT reste valable : même vocabulaire (ordre des sorties compris)."""
     if not paths["metadata"].exists():
         return None
+    from tagging.predictor import model_sections
+
     previous = json.loads(paths["metadata"].read_text(encoding="utf-8"))
-    if "bert" not in previous or previous["vocabulary"] != vocabulary or not paths["bert"].exists():
+    sections = model_sections(previous)
+    if "bert" not in sections or previous["vocabulary"] != vocabulary or not paths["bert"].exists():
         return None
-    return previous["bert"]
+    return sections["bert"]
 
 
 def cmd_export(cfg: dict, ds: Dataset, args) -> list[Path]:
     """Exporte les Modèles livrables. ``--models tfidf`` : réexporte TF-IDF seul ; le BERT déjà exporté
     est gardé s'il a le même vocabulaire, sinon les métadonnées n'ont plus de section BERT (l'API renvoie
-    alors ``"bert": null``)."""
+    alors BERT comme non servi)."""
     from tagging.tfidf_model import TfidfTagger
 
     src, paths = models_dir(cfg), _export_paths(cfg)
@@ -382,15 +387,21 @@ def cmd_export(cfg: dict, ds: Dataset, args) -> list[Path]:
                         "(l'API ne servira que TF-IDF). Relancer bert puis export pour le réintégrer.")
     joblib.dump(tfidf.pipeline, paths["tfidf"])  # rechargeable avec scikit-learn seul
 
+    # section models : catalogue lu par le Predictor, l'API (GET /models) et l'app Streamlit
+    models = {
+        "tfidf": {"kind": "sklearn", "label": "TF-IDF + LR", "recommended": True,
+                  "description": "TF-IDF (mots et caractères) + Régression Logistique One-vs-Rest",
+                  "file": paths["tfidf"].name, "threshold": tfidf_meta["threshold"], "params": tfidf_meta["params"],
+                  "val_micro_f1": tfidf_meta["val_micro_f1"]},
+    }
+    if bert_section is not None:
+        models["bert"] = bert_section
     metadata = {
         "vocabulary": ds.vocabulary,
         "data_fingerprint": data_fingerprint(cfg),
-        "tfidf": {"file": paths["tfidf"].name, "threshold": tfidf_meta["threshold"], "params": tfidf_meta["params"],
-                  "val_micro_f1": tfidf_meta["val_micro_f1"]},
+        "models": models,
         "decision_rule": "Tags de probabilité >= threshold ; si aucun, le Tag le plus probable.",
     }
-    if bert_section is not None:
-        metadata["bert"] = bert_section
     paths["metadata"].write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
     exported = [paths["metadata"], paths["tfidf"]] + ([paths["bert"]] if bert_section is not None else [])
     for p in exported:
@@ -468,7 +479,7 @@ def cmd_retrain_tfidf(cfg: dict, ds: Dataset, args) -> None:
 
 
 def cmd_predict(cfg: dict, ds: Dataset | None, args) -> None:
-    """Tagging des Questions passées en argument, par les deux Modèles exportés."""
+    """Tagging des Questions passées en argument, par tous les Modèles exportés."""
     from tagging.predictor import Predictor
 
     for prediction in Predictor(_export_paths(cfg)["metadata"]).predict(args.question):

@@ -40,8 +40,9 @@ def test_default_url_uses_env_then_port(monkeypatch):
     assert default_api_url(8766) == "http://api:9000"
 
 
-def test_health_and_all_tags(client):
-    assert client.health()["models"] == {"tfidf": True, "bert": True}
+def test_models_and_all_tags(client):
+    assert [m["id"] for m in client.models()] == ["tfidf", "bert", "big"]
+    assert client.health()["models"] == ["tfidf", "bert"]
     assert client.all_tags(["python, java", "jquery"], "tfidf") == [
         [{"tag": "python", "confidence": 0.9}, {"tag": "java", "confidence": 0.9}],
         [{"tag": "jquery", "confidence": 0.9}],

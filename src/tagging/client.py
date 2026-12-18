@@ -1,6 +1,6 @@
 """Client HTTP de l'API de Tagging, utilisé par le frontend Streamlit.
 
-Le frontend demande à l'API **tous** les Tags avec leur confiance (``threshold=0``, sans ``top_k``), une fois
+Le frontend lit la liste des Modèles sur ``/models`` (aucun Modèle n'est écrit dans son code), puis demande à l'API **tous** les Tags avec leur confiance (``threshold=0``, sans ``top_k``), une fois
 par Modèle, puis applique lui-même le seuil et le nombre maximum de Tags choisis avec les sliders
 (``filter_tags``) : bouger un slider ne rappelle pas l'API.
 """
@@ -71,8 +71,12 @@ class ApiClient:
     def health(self) -> dict:
         return self._request("GET", "/health")
 
+    def models(self) -> list[dict]:
+        """Catalogue des Modèles : ``{"id", "label", "description", "recommended", "served", "threshold"}``."""
+        return self._request("GET", "/models")
+
     def all_tags(self, questions: list[str], model: str) -> list[list[dict]]:
-        """Tous les Tags de ``model`` (``"tfidf"`` ou ``"bert"``) pour chaque Question, par confiance décroissante."""
+        """Tous les Tags du Modèle ``model`` (un id de ``models()``) pour chaque Question, par confiance décroissante."""
         return self.all_tags_csv(to_csv(questions), model)[1]
 
     def all_tags_csv(self, csv_bytes: bytes, model: str, filename: str = "questions.csv") -> tuple[list[str], list[list[dict]]]:
@@ -82,4 +86,4 @@ class ApiClient:
             "POST", "/predict/batch", params={"model": model, "threshold": 0},
             files={"file": (filename, csv_bytes, "text/csv")},
         )
-        return [p["question"] for p in body["predictions"]], [p[model] for p in body["predictions"]]
+        return [p["question"] for p in body["predictions"]], [p["tags"][model] for p in body["predictions"]]

@@ -2,25 +2,29 @@
 
 Routes :
   GET  /health                                         -> état du service et Modèles servis
-  POST /predict/single  {"question": "..."}            -> {"question", "tfidf": [Tags], "bert": [Tags] ou null}
+  GET  /models                                         -> catalogue des Modèles : id, libellé, description,
+                                                          recommandé, servi ou non, seuil réglé
+  POST /predict/single  {"question": "..."}            -> {"question", "tags": {Modèle: [Tags]}}
   POST /predict/batch   fichier CSV (multipart, champ ``file``), une Question par ligne dans la colonne
                         ``question``                    -> {"predictions": [...]}, dans l'ordre du fichier
 
 Chaque Tag est ``{"tag", "confidence"}``, par confiance décroissante. Les deux routes de prédiction
-acceptent les paramètres de requête ``model`` (``both``, ``tfidf`` ou ``bert`` : Modèle(s) à interroger ;
-celui qui n'est pas demandé vaut ``null`` ; ``bert`` donne une erreur 503 si BERT n'est pas servi), ``threshold`` (seuil de confiance, remplace pour les deux Modèles le
-seuil réglé sur la validation) et ``top_k`` (nombre maximum de Tags par Question). Le Tag le plus probable
-est toujours gardé : un Tagging n'est jamais vide.
+acceptent les paramètres de requête ``model`` (répétable, ex. ``?model=tfidf&model=bert`` : Modèles à
+interroger, par défaut tous les Modèles servis ; 422 si un id est inconnu, 503 s'il n'est pas servi),
+``threshold`` (seuil de confiance, remplace pour tous les Modèles le seuil réglé sur la validation) et
+``top_k`` (nombre maximum de Tags par Question). Le Tag le plus probable est toujours gardé : un Tagging
+n'est jamais vide.
 
-Le frontend Streamlit (``streamlit_app.py``) est un client de cette API ; ``serve.py`` sert les deux sur un
-seul port, l'API montée sous ``/api``.
+La liste des Modèles n'est pas écrite dans le code : c'est celle du fichier de métadonnées
+(voir ``tagging.predictor``). Le frontend Streamlit (``streamlit_app.py``), client de cette API, la lit sur
+``/models`` ; ``serve.py`` sert les deux sur un seul port, l'API montée sous ``/api``.
 
 Les Modèles exportés sont chargés une fois au démarrage. Par défaut, le fichier de métadonnées
 est celui de ``configs/config.yaml`` (``models/<auteur>_metadata.json``) ; la variable
 d'environnement ``TAGGING_METADATA`` permet d'en donner un autre.
 
-``TAGGING_BERT=0`` ne sert que TF-IDF : BERT n'est pas chargé et le champ ``bert`` vaut ``null``
-(déploiement sur Render Free, 512 Mo de RAM).
+``TAGGING_MODELS=tfidf`` ne charge que les Modèles listés (ids séparés par des virgules) : les autres
+restent au catalogue, non servis (déploiement sur Render Free, 512 Mo de RAM).
 """
 
 from __future__ import annotations
@@ -28,12 +32,12 @@ from __future__ import annotations
 import csv
 import io
 from contextlib import asynccontextmanager
-from typing import Annotated, Callable, Literal
+from typing import Annotated, Callable
 
 from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile
 from pydantic import BaseModel, Field, StringConstraints
 
-from tagging.predictor import Predictor, bert_enabled, default_metadata_path
+from tagging.predictor import Predictor, default_metadata_path, enabled_models
 
 MAX_BATCH_SIZE = 256  # borne la latence d'un appel (BERT ≈ 65 ms par Question sur CPU)
 MAX_LEN = 1000
@@ -46,10 +50,9 @@ Threshold = Annotated[
     Query(ge=0.0, le=1.0, description="Seuil de confiance (0 à 1) ; par défaut, le seuil réglé de chaque Modèle"),
 ]
 ModelChoice = Annotated[
-    Literal["both", "tfidf", "bert"],
-    Query(description="Modèle(s) à interroger : les deux, TF-IDF + LR seul, ou BERT seul (indisponible si TAGGING_BERT=0)"),
+    list[str] | None,
+    Query(description="Modèles à interroger (répétable : ?model=tfidf&model=bert) ; par défaut, tous les Modèles servis. Ids : GET /models"),
 ]
-MODEL_SETS = {"both": ("tfidf", "bert"), "tfidf": ("tfidf",), "bert": ("bert",)}
 TopK = Annotated[int | None, Query(ge=1, description="Nombre maximum de Tags par Question ; par défaut, pas de limite")]
 
 
@@ -64,18 +67,25 @@ class Tag(BaseModel):
 
 class Prediction(BaseModel):
     question: str
-    tfidf: list[Tag] | None = Field(description="Tags prédits par TF-IDF + Régression Logistique (Modèle recommandé) ; null si non demandé")
-    bert: list[Tag] | None = Field(description="Tags prédits par BERT fine-tuné ; null si non demandé ou si BERT n'est pas servi (TAGGING_BERT=0)")
+    tags: dict[str, list[Tag]] = Field(description="Tags prédits par chaque Modèle interrogé, par id de Modèle")
 
 
 class BatchResponse(BaseModel):
     predictions: list[Prediction]
 
 
+class ModelInfo(BaseModel):
+    id: str = Field(description="Valeur du paramètre model")
+    label: str
+    description: str
+    recommended: bool
+    served: bool = Field(description="Faux si le Modèle n'est pas chargé sur ce déploiement (TAGGING_MODELS)")
+    threshold: float = Field(description="Seuil de confiance réglé sur la validation")
+
+
 class Health(BaseModel):
     status: str
-    models: dict[str, bool] = Field(description="Modèles servis")
-    thresholds: dict[str, float | None] = Field(description="Seuils réglés sur la validation")
+    models: list[str] = Field(description="Modèles servis")
     vocabulary_size: int
 
 
@@ -109,37 +119,43 @@ def read_questions(raw: bytes) -> list[str]:
     return questions
 
 
-def chosen_models(predictor: Predictor, model: str) -> tuple[str, ...]:
-    """Modèles à calculer ; ``HTTPException(503)`` si BERT seul est demandé alors qu'il n'est pas servi."""
-    if model == "bert" and predictor.bert is None:
-        raise HTTPException(503, "BERT n'est pas disponible sur ce déploiement (TAGGING_BERT=0 ou absent des métadonnées).")
-    return MODEL_SETS[model]
+def chosen_models(predictor: Predictor, models: list[str] | None) -> list[str]:
+    """Modèles à calculer (par défaut, tous les servis) ; ``HTTPException`` 422 pour un id inconnu, 503 pour
+    un Modèle du catalogue qui n'est pas servi."""
+    if not models:
+        return predictor.served
+    unknown = [m for m in models if m not in predictor.catalog]
+    if unknown:
+        raise HTTPException(422, f"Modèle inconnu : {', '.join(unknown)} (Modèles : {', '.join(predictor.catalog)}).")
+    absent = [m for m in models if not predictor.catalog[m]["served"]]
+    if absent:
+        raise HTTPException(503, f"Modèle non disponible sur ce déploiement : {', '.join(absent)}.")
+    return list(dict.fromkeys(models))
 
 
 def create_app(
-    load_predictor: Callable[[], Predictor] = lambda: Predictor(default_metadata_path(), use_bert=bert_enabled()),
+    load_predictor: Callable[[], Predictor] = lambda: Predictor(default_metadata_path(), models=enabled_models()),
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.predictor = load_predictor()
         yield
 
-    app = FastAPI(title="Tagging de Questions Stack Overflow", version="2.0", lifespan=lifespan)
+    app = FastAPI(title="Tagging de Questions Stack Overflow", version="3.0", lifespan=lifespan)
 
     @app.get("/health", response_model=Health)
     def health(request: Request) -> dict:
         p = request.app.state.predictor
-        return {
-            "status": "ok",
-            "models": {"tfidf": True, "bert": p.bert is not None},
-            "thresholds": {"tfidf": p.tfidf_threshold, "bert": p.bert_threshold},
-            "vocabulary_size": len(p.vocabulary),
-        }
+        return {"status": "ok", "models": p.served, "vocabulary_size": len(p.vocabulary)}
+
+    @app.get("/models", response_model=list[ModelInfo])
+    def models(request: Request) -> list[dict]:
+        return [{"id": m, **info} for m, info in request.app.state.predictor.catalog.items()]
 
     # routes synchrones : FastAPI les exécute dans un pool de threads, l'inférence ne bloque pas la boucle
     @app.post("/predict/single", response_model=Prediction)
     def predict_single(
-        body: SingleRequest, request: Request, model: ModelChoice = "both", threshold: Threshold = None, top_k: TopK = None,
+        body: SingleRequest, request: Request, model: ModelChoice = None, threshold: Threshold = None, top_k: TopK = None,
     ) -> dict:
         p = request.app.state.predictor
         return p.predict([body.question], threshold=threshold, top_k=top_k, models=chosen_models(p, model))[0]
@@ -148,7 +164,7 @@ def create_app(
     def predict_batch(
         request: Request,
         file: Annotated[UploadFile, File(description=f"CSV UTF-8 avec une colonne « {CSV_COLUMN} », {MAX_BATCH_SIZE} lignes max")],
-        model: ModelChoice = "both",
+        model: ModelChoice = None,
         threshold: Threshold = None,
         top_k: TopK = None,
     ) -> dict:

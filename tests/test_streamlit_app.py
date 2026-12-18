@@ -1,9 +1,11 @@
-"""Frontend Streamlit, exécuté sans navigateur par ``streamlit.testing``, client d'une vraie API
-(lancée dans un thread avec les vrais Modèles, TF-IDF seul)."""
+"""Frontend Streamlit, exécuté sans navigateur par ``streamlit.testing``, client d'une vraie API lancée dans
+un thread : avec les vrais Modèles (TF-IDF seul), ou avec le Predictor factice de test_api (trois Modèles au
+catalogue, dont un non servi) pour vérifier que l'app suit le catalogue de l'API."""
 
 import socket
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -12,6 +14,7 @@ from streamlit.testing.v1 import AppTest
 
 from tagging.api import create_app
 from tagging.predictor import Predictor, default_metadata_path
+from test_api import FakePredictor
 
 APP = str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
 
@@ -20,12 +23,11 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-@pytest.fixture(scope="module")
-def api_url():
+@contextmanager
+def serve(api):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    api = create_app(lambda: Predictor(default_metadata_path(), use_bert=False))
     server = uvicorn.Server(uvicorn.Config(api, host="127.0.0.1", port=port, log_level="warning"))
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
@@ -36,13 +38,34 @@ def api_url():
     thread.join()
 
 
-@pytest.fixture
-def app(monkeypatch, api_url):
-    monkeypatch.setenv("TAGGING_API_URL", api_url)
+@pytest.fixture(scope="module")
+def api_url():
+    with serve(create_app(lambda: Predictor(default_metadata_path(), models={"tfidf"}))) as url:
+        yield url
+
+
+@pytest.fixture(scope="module")
+def fake_api_url():
+    with serve(create_app(FakePredictor)) as url:
+        yield url
+
+
+def start(monkeypatch, url: str) -> AppTest:
+    monkeypatch.setenv("TAGGING_API_URL", url)
     at = AppTest.from_file(APP, default_timeout=60)
     at.run()
     assert not at.exception
     return at
+
+
+@pytest.fixture
+def app(monkeypatch, api_url):
+    return start(monkeypatch, api_url)
+
+
+@pytest.fixture
+def fake_app(monkeypatch, fake_api_url):
+    return start(monkeypatch, fake_api_url)
 
 
 def predict(at: AppTest, text: str) -> AppTest:
@@ -58,23 +81,37 @@ def test_tags_an_obvious_question(app):
     assert any("python" in m.value for m in app.markdown)
 
 
-def test_bert_is_listed_but_unavailable_when_not_served(app):
-    box = app.selectbox(key="model")
-    assert box.value == "tfidf"
-    assert box.options == ["Les deux Modèles — indisponible ici", "TF-IDF + LR (recommandé)", "BERT fine-tuné — indisponible ici"]
-    assert not app.warning
-    box.set_value("bert").run()
-    assert "BERT n'est pas servi" in app.warning[0].value
-    assert not any(s.key == "bert_threshold" for s in app.slider)
-    predict(app, "How do I parse JSON in Python?")  # TF-IDF répond à sa place
-    assert not app.exception and "python" in tfidf_badges(app)[0]
+def test_models_come_from_the_api_catalog(fake_app):
+    box = fake_app.multiselect(key="models")
+    assert box.options == ["TF-IDF + LR (recommandé)", "BERT"]  # servis seulement, libellés de l'API
+    assert box.value == ["tfidf", "bert"]  # par défaut, tous les Modèles servis
+    assert any("Non servis sur ce déploiement" in c.value and "Gros Modèle" in c.value for c in fake_app.caption)
+    assert [s.key for s in fake_app.slider] == ["tfidf_threshold", "bert_threshold", "top_k"]
+    assert fake_app.slider(key="bert_threshold").value == pytest.approx(0.4)
+
+    predict(fake_app, "python and jquery")
+    assert not fake_app.exception and not fake_app.error
+    headers = [m.value for m in fake_app.markdown]
+    assert "**TF-IDF + LR** _(recommandé)_" in headers and "**BERT**" in headers
+    assert any(":green-badge[python" in m for m in headers) and any(":blue-badge[jquery" in m for m in headers)
 
 
-def test_threshold_is_kept_when_switching_models(app):
-    app.slider(key="tfidf_threshold").set_value(0.5).run()
-    app.selectbox(key="model").set_value("bert").run()
-    app.selectbox(key="model").set_value("tfidf").run()
-    assert app.slider(key="tfidf_threshold").value == 0.5
+def test_deselecting_a_model_hides_its_column_and_slider(fake_app):
+    predict(fake_app, "python and jquery")
+    fake_app.multiselect(key="models").set_value(["bert"]).run()
+    assert not fake_app.exception
+    assert [s.key for s in fake_app.slider] == ["bert_threshold", "top_k"]
+    assert "**TF-IDF + LR** _(recommandé)_" not in [m.value for m in fake_app.markdown]
+    fake_app.multiselect(key="models").set_value([]).run()
+    assert "Choisir au moins un Modèle." in fake_app.warning[0].value
+    assert not fake_app.success
+
+
+def test_threshold_is_kept_when_switching_models(fake_app):
+    fake_app.slider(key="tfidf_threshold").set_value(0.5).run()
+    fake_app.multiselect(key="models").set_value(["bert"]).run()
+    fake_app.multiselect(key="models").set_value(["tfidf", "bert"]).run()
+    assert fake_app.slider(key="tfidf_threshold").value == 0.5
 
 
 def test_one_row_per_line(app):
@@ -102,11 +139,11 @@ def test_example_buttons_fill_the_text_area(app):
 
 def tfidf_badges(at: AppTest) -> list[str]:
     """Markdown des cellules TF-IDF (celles qui contiennent des badges), une par Question."""
-    return [m.value for m in at.markdown if "-badge[" in m.value and "les deux Modèles" not in m.value]
+    return [m.value for m in at.markdown if "-badge[" in m.value and "plusieurs Modèles" not in m.value]
 
 
 def test_sliders_default_to_the_tuned_threshold(app):
-    tuned = Predictor(default_metadata_path(), use_bert=False).tfidf_threshold
+    tuned = Predictor(default_metadata_path(), models={"tfidf"}).catalog["tfidf"]["threshold"]
     assert app.slider(key="tfidf_threshold").value == pytest.approx(tuned)
     assert app.slider(key="top_k").value == 5
 

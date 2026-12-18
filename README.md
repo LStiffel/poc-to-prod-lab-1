@@ -47,7 +47,7 @@ On obtient :
 |---|---|---|
 | `models/STIFFEL_Leopold_tfidf.joblib` | `Pipeline` scikit-learn TF-IDF + Régression Logistique, rechargeable avec scikit-learn seul | 23 Mo |
 | `models/STIFFEL_Leopold_bert/` | BERT fine-tuné, format Hugging Face, poids en fp16 (rechargés en fp32) | 210 Mo |
-| `models/STIFFEL_Leopold_metadata.json` | Vocabulaire des 50 Tags (ordre des sorties), seuils de décision, hyperparamètres | 4 Ko |
+| `models/STIFFEL_Leopold_metadata.json` | Vocabulaire des 50 Tags (ordre des sorties) et catalogue des Modèles (section `models` : type, fichier, seuil de décision, libellé, hyperparamètres) | 4 Ko |
 
 ### Option B : réentraîner
 
@@ -75,9 +75,11 @@ python -m tagging.cli predict --question "How to parse JSON in Python?" --questi
 ```
 
 ```
-{"question": "How to parse JSON in Python?", "tfidf": ["python"], "bert": ["python"]}
-{"question": "LINQ group by in C#", "tfidf": ["c#", "linq"], "bert": ["c#", "linq"]}
+{"question": "How to parse JSON in Python?", "tags": {"tfidf": [{"tag": "python", "confidence": 1.0}]}}
+{"question": "LINQ group by in C#", "tags": {"tfidf": [{"tag": "c#", "confidence": 1.0}]}}
 ```
+
+Une clé de `tags` par Modèle des métadonnées (ici TF-IDF seul : le BERT exporté avait un autre Vocabulaire, voir §5).
 
 Règle de décision commune : on garde les Tags dont la probabilité dépasse le seuil du JSON de métadonnées ; si aucun ne le dépasse, on garde le Tag le plus probable.
 
@@ -95,9 +97,9 @@ streamlit run serve.py   # venv activé (voir Installation)
 | http://localhost:8501/api/docs | documentation interactive de l'API (Swagger), aussi accessible par un lien dans la barre latérale |
 | http://localhost:8501/api/health, `/api/predict/...` | routes de l'API (voir plus bas) |
 
-L'app Streamlit est un **client de l'API** : elle ne charge aucun Modèle, elle envoie les Questions saisies à `/api/predict/batch` (en CSV), ou, dans l'onglet « Importer un fichier CSV », le fichier choisi tel quel (colonne `question`, mêmes règles que l'API ci-dessous) ; les Tags affichés se téléchargent en CSV et lit `/api/health` pour savoir quels Modèles sont servis et quels sont leurs seuils réglés. Les Modèles ne sont chargés qu'une fois, par l'API, au démarrage. Pour viser une API lancée ailleurs : `TAGGING_API_URL=http://hôte:port streamlit run streamlit_app.py` ; si l'API est injoignable, l'app l'affiche.
+L'app Streamlit est un **client de l'API** : elle ne charge aucun Modèle, elle envoie les Questions saisies à `/api/predict/batch` (en CSV), ou, dans l'onglet « Importer un fichier CSV », le fichier choisi tel quel (colonne `question`, mêmes règles que l'API ci-dessous) ; les Tags affichés se téléchargent en CSV. La liste des Modèles proposés vient de `/api/models` : **aucun Modèle n'est écrit dans le code de l'app**, un Modèle ajouté aux métadonnées y apparaît sans la modifier (voir « Ajouter un Modèle »). Les Modèles ne sont chargés qu'une fois, par l'API, au démarrage. Pour viser une API lancée ailleurs : `TAGGING_API_URL=http://hôte:port streamlit run streamlit_app.py` ; si l'API est injoignable, l'app l'affiche.
 
-Dans l'app, Une Question par ligne (256 max, 1 000 caractères max chacune) : elle affiche côte à côte les Tags TF-IDF et BERT avec leur confiance, en vert ceux prédits par les deux. La barre latérale propose une liste déroulante pour choisir le Modèle (les deux, TF-IDF + LR seul ou BERT seul). Quand BERT n'est pas servi (sur Render, ou si les métadonnées n'ont pas de section `bert`), ses options restent dans la liste, marquées « indisponible ici », et TF-IDF répond à sa place, avec un avertissement. Chaque Modèle n'est demandé à l'API qu'à sa première sélection. La barre latérale règle aussi l'affichage : un slider de seuil de confiance par Modèle (par défaut, le seuil réglé sur la validation), le nombre maximum de Tags par Question (5 par défaut, 10 max) et l'affichage de la confiance ; l'app demande à l'API tous les Tags avec leur confiance (`threshold=0`), une fois par Modèle, et ces réglages les filtrent sans rappeler l'API.
+Dans l'app, une Question par ligne (256 max, 1 000 caractères max chacune) : elle affiche côte à côte les Tags de chaque Modèle choisi avec leur confiance, une colonne et une couleur par Modèle, en vert les Tags prédits par plusieurs Modèles. La barre latérale propose une liste à choix multiples des Modèles servis par l'API (tous choisis par défaut) ; ceux du catalogue qui ne sont pas servis sur ce déploiement (sur Render, BERT) sont indiqués en dessous. Chaque Modèle n'est demandé à l'API qu'à sa première sélection. La barre latérale règle aussi l'affichage : un slider de seuil de confiance par Modèle (par défaut, le seuil réglé sur la validation), le nombre maximum de Tags par Question (5 par défaut, 10 max) et l'affichage de la confiance ; l'app demande à l'API tous les Tags avec leur confiance (`threshold=0`), une fois par Modèle, et ces réglages les filtrent sans rappeler l'API.
 
 ### API (FastAPI)
 
@@ -111,46 +113,68 @@ Les Modèles de `models/` sont chargés au démarrage (quelques secondes). Pour 
 
 | Route | Entrée | Réponse |
 |---|---|---|
-| `GET /health` | — | `{"status": "ok", "models": {"tfidf", "bert"}, "thresholds": {...}, "vocabulary_size"}` |
-| `POST /predict/single` | JSON `{"question": "..."}` | `{"question", "tfidf": [Tags], "bert": [Tags] ou null}` |
+| `GET /health` | — | `{"status": "ok", "models": [Modèles servis], "vocabulary_size"}` |
+| `GET /models` | — | catalogue : `[{"id", "label", "description", "recommended", "served", "threshold"}]` |
+| `POST /predict/single` | JSON `{"question": "..."}` | `{"question", "tags": {Modèle: [Tags]}}` |
 | `POST /predict/batch` | fichier CSV (multipart, champ `file`), colonne `question`, 1 à 256 lignes | `{"predictions": [...]}`, dans l'ordre du fichier |
 
-Chaque Tag est `{"tag", "confidence"}`, par confiance décroissante. Les deux routes de prédiction acceptent trois paramètres de requête facultatifs (dans `/docs`, `model` s'affiche en liste déroulante) :
+Chaque Tag est `{"tag", "confidence"}`, par confiance décroissante. Les deux routes de prédiction acceptent trois paramètres de requête facultatifs :
 
-- `model` (`both` par défaut, `tfidf` ou `bert`) : Modèle(s) à interroger ; le champ du Modèle non demandé vaut `null`. `model=bert` renvoie une erreur 503 si BERT n'est pas servi ; avec `both`, `bert` vaut alors `null` ;
-
-- `threshold` (0 à 1) : seuil de confiance, qui remplace pour les deux Modèles le seuil réglé sur la validation ;
+- `model`, répétable (`?model=tfidf&model=bert`) : Modèles à interroger, par id de `/models` ; par défaut, tous les Modèles servis. `tags` a une clé par Modèle interrogé. Un id inconnu renvoie une erreur 422 (avec la liste des ids), un Modèle du catalogue non servi une erreur 503 ;
+- `threshold` (0 à 1) : seuil de confiance, qui remplace pour tous les Modèles le seuil réglé sur la validation ;
 - `top_k` (≥ 1) : nombre maximum de Tags par Question (par défaut, pas de limite).
 
 Le Tag le plus probable est toujours gardé, même sous le seuil : un Tagging n'est jamais vide.
 
 ```bash
 curl http://127.0.0.1:8000/health
-# {"status":"ok","models":{"tfidf":true,"bert":false},"thresholds":{"tfidf":0.11,"bert":null},"vocabulary_size":50}
+# {"status":"ok","models":["tfidf"],"vocabulary_size":50}
+
+curl http://127.0.0.1:8000/models
+# [{"id":"tfidf","label":"TF-IDF + LR","description":"TF-IDF (mots et caractères) + Régression Logistique One-vs-Rest",
+#   "recommended":true,"served":true,"threshold":0.11}]
 
 curl -X POST "http://127.0.0.1:8000/predict/single?top_k=3" -H "Content-Type: application/json" \
      -d '{"question": "How to center a div with CSS?"}'
-# {"question":"How to center a div with CSS?","tfidf":[{"tag":"css","confidence":1.0},{"tag":"html","confidence":0.9198},
-#  {"tag":"javascript","confidence":0.2218}],"bert":null}
+# {"question":"How to center a div with CSS?","tags":{"tfidf":[{"tag":"css","confidence":1.0},{"tag":"html","confidence":0.9198},
+#  {"tag":"javascript","confidence":0.2218}]}}
 
 # questions.csv :  id,question
 #                  1,How do I parse JSON in Python?
 #                  2,LINQ group by in C#
 curl -X POST "http://127.0.0.1:8000/predict/batch?threshold=0.2" -F "file=@questions.csv"
-# {"predictions":[{"question":"How do I parse JSON in Python?","tfidf":[{"tag":"python","confidence":1.0}],"bert":null},
-#                 {"question":"LINQ group by in C#","tfidf":[{"tag":"c#","confidence":1.0}],"bert":null}]}
+# {"predictions":[{"question":"How do I parse JSON in Python?","tags":{"tfidf":[{"tag":"python","confidence":1.0}]}},
+#                 {"question":"LINQ group by in C#","tags":{"tfidf":[{"tag":"c#","confidence":1.0}]}}]}
 ```
 
 Le CSV doit être en UTF-8 (BOM accepté), avec une ligne d'en-tête contenant `question` ; les autres colonnes sont ignorées, comme les lignes vides. Sont refusés avec une erreur 422 : une Question vide ou de plus de 1 000 caractères, un lot vide ou de plus de 256 Questions, un CSV sans colonne `question` ou mal encodé, un `threshold` hors de [0, 1] ou un `top_k` < 1. Un fichier de plus de 2 Mo est refusé avec une erreur 413.
 
+### Ajouter un Modèle
+
+La liste des Modèles n'est écrite ni dans l'API ni dans l'app : c'est la section `models` des métadonnées, une entrée par Modèle, dans l'ordre d'affichage :
+
+```json
+"models": {
+  "tfidf": {"kind": "sklearn", "file": "STIFFEL_Leopold_tfidf.joblib", "threshold": 0.11,
+            "label": "TF-IDF + LR", "description": "...", "recommended": true},
+  "bert":  {"kind": "hf", "dir": "STIFFEL_Leopold_bert", "max_len": 64, "threshold": 0.42,
+            "label": "BERT fine-tuné", "description": "...", "recommended": false}
+}
+```
+
+- **Modèle d'un type déjà connu** (`sklearn` : pipeline joblib avec `predict_proba` ; `hf` : modèle Hugging Face fine-tuné) : déposer ses fichiers dans `models/` et ajouter son entrée. Au redémarrage, l'API le sert, `/models` le liste et l'app le propose, sans modifier de code ;
+- **nouveau type** (ONNX, API distante…) : écrire sa fonction de chargement dans `LOADERS` de [src/tagging/predictor.py](src/tagging/predictor.py), qui renvoie un objet avec `predict_proba(questions) -> (n, 50)`, colonnes dans l'ordre du Vocabulaire.
+
+Le Modèle doit sortir les probabilités des 50 Tags de `vocabulary`, dans cet ordre. `TAGGING_MODELS=tfidf,autre` limite les Modèles chargés (ids séparés par des virgules) ; les autres restent dans `/models` avec `"served": false`. Les métadonnées de la release v1.1 (sections `tfidf` et `bert` à la racine) sont encore lues.
+
 ### Sans le paquet `tagging`
 
 ```python
-import json, joblib, numpy as np, torch
-from transformers import AutoModelForSequenceClassification, AutoTokenizer
+import json, joblib, numpy as np
 
 meta = json.load(open("models/STIFFEL_Leopold_metadata.json", encoding="utf-8"))
 vocab = meta["vocabulary"]
+models = meta.get("models", meta)   # release v1.1 : sections des Modèles à la racine
 questions = ["How to parse JSON in Python?"]
 
 def decide(proba, threshold):
@@ -159,14 +183,21 @@ def decide(proba, threshold):
     return [[vocab[j] for j in np.flatnonzero(row)] for row in keep]
 
 tfidf = joblib.load("models/STIFFEL_Leopold_tfidf.joblib")
-print(decide(tfidf.predict_proba(questions), meta["tfidf"]["threshold"]))
+print(decide(tfidf.predict_proba(questions), models["tfidf"]["threshold"]))
+```
+
+BERT, à la suite, seulement s'il est dans les métadonnées (`"bert" in models` ; ce n'est pas le cas de la release v1.1, dont le Vocabulaire a changé) :
+
+```python
+import torch
+from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 tok = AutoTokenizer.from_pretrained("models/STIFFEL_Leopold_bert")
 bert = AutoModelForSequenceClassification.from_pretrained("models/STIFFEL_Leopold_bert", dtype=torch.float32).eval()
 with torch.no_grad():
-    enc = tok(questions, truncation=True, max_length=meta["bert"]["max_len"], padding=True, return_tensors="pt")
+    enc = tok(questions, truncation=True, max_length=models["bert"]["max_len"], padding=True, return_tensors="pt")
     proba = torch.sigmoid(bert(**enc).logits).numpy()
-print(decide(proba, meta["bert"]["threshold"]))
+print(decide(proba, models["bert"]["threshold"]))
 ```
 
 ### Tests unitaires
@@ -181,7 +212,7 @@ Ils couvrent le découpage des données, la règle de décision, les métriques,
 
 L'app Streamlit et l'API sont déployées ensemble, en **un seul service** [Render](https://render.com) (offre Free), par le blueprint [render.yaml](render.yaml) : l'app à la racine de l'URL du service, l'API sous `/api` (doc sur `/api/docs`).
 
-**Seul TF-IDF + LR est servi.** L'offre Free donne 512 Mo de RAM, et le service avec BERT en occupe ≈ 1,2 Go (BERT fp32 seul : 440 Mo). Le déploiement définit donc `TAGGING_BERT=0` : BERT n'est pas chargé, `/api/health` indique `"bert": false` et l'app le marque « indisponible ici ». TF-IDF est de toute façon le Modèle recommandé (meilleure micro-F1 et macro-F1, latence plus faible).
+**Seul TF-IDF + LR est servi.** L'offre Free donne 512 Mo de RAM, et le service avec BERT en occupe ≈ 1,2 Go (BERT fp32 seul : 440 Mo). Le déploiement définit donc `TAGGING_MODELS=tfidf` : BERT n'est pas chargé, `/api/models` l'indique `"served": false` (s'il est dans les métadonnées) et l'app le signale comme non servi. TF-IDF est de toute façon le Modèle recommandé (meilleure micro-F1 et macro-F1, latence plus faible).
 
 Ce que fait Render à chaque push sur `main` :
 
@@ -194,7 +225,7 @@ Mise en place (une seule fois) : sur le dashboard Render, **New → Blueprint**,
 Pour reproduire le déploiement en local :
 
 ```bash
-TAGGING_BERT=0 streamlit run serve.py   # PowerShell : $env:TAGGING_BERT="0"
+TAGGING_MODELS=tfidf streamlit run serve.py   # PowerShell : $env:TAGGING_MODELS="tfidf"
 ```
 
 ## 5. Réentraîner TF-IDF sur de nouvelles données
@@ -223,7 +254,7 @@ Sans `--publish`, la commande s'arrête après l'étape 5 : pour regarder les sc
 
 Une Question dont le titre existe déjà dans une source précédente n'est gardée qu'une fois.
 
-**BERT** : si le nouveau corpus change le Vocabulaire, l'ancien BERT ne correspond plus aux Tags. L'export le retire alors des métadonnées et l'API répond `"bert": null` (et `/health` indique `"bert": false`) et l'app Streamlit marque BERT « indisponible ici » dans la liste des Modèles, en local comme sur Render. Pour le réintégrer : `bert` puis `export` (sans `--models tfidf`).
+**BERT** : si le nouveau corpus change le Vocabulaire, l'ancien BERT ne correspond plus aux Tags. L'export le retire alors des métadonnées : il disparaît de `/models` et de l'app, en local comme sur Render. Pour le réintégrer : `bert` puis `export` (sans `--models tfidf`).
 
 **Revenir en arrière** : remettre l'URL de la release précédente dans `deploy.models_url`, commit, push.
 

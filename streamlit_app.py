@@ -4,8 +4,10 @@ Lancer l'app et l'API ensemble, sur un seul port (l'API est montée sous ``/api`
 ``streamlit run serve.py`` (venv activé, package installé avec ``pip install -e .``).
 Pour viser une API lancée ailleurs : ``TAGGING_API_URL=http://hôte:port streamlit run streamlit_app.py``.
 
-Une Question par ligne, ou un fichier CSV (colonne ``question``) envoyé tel quel à ``/predict/batch`` ; affiche côte à côte les Tags TF-IDF et BERT (en vert ceux prédits par les deux),
-avec leur confiance. L'app demande à l'API tous les Tags avec leur confiance, une fois par Modèle ; les
+Les Modèles proposés sont ceux du catalogue de l'API (``/models``) : aucun n'est écrit ici, un Modèle ajouté
+aux métadonnées apparaît sans modifier l'app. Une Question par ligne, ou un fichier CSV (colonne ``question``)
+envoyé tel quel à ``/predict/batch`` ; affiche côte à côte les Tags de chaque Modèle choisi (en vert ceux
+prédits par plusieurs Modèles), avec leur confiance. L'app demande à l'API tous les Tags avec leur confiance, une fois par Modèle ; les
 sliders de la barre latérale (seuil de confiance, nombre maximum de Tags) les filtrent sans rappeler l'API. Les Tags affichés se téléchargent en CSV.
 """
 
@@ -20,8 +22,7 @@ from tagging.client import ApiClient, ApiError, default_api_url, filter_tags, to
 
 DEFAULT_TOP_K = 5
 MAX_TOP_K = 10
-MODEL_LABELS = {"both": "Les deux Modèles", "tfidf": "TF-IDF + LR (recommandé)", "bert": "BERT fine-tuné"}
-MODEL_SETS = {"both": ("tfidf", "bert"), "tfidf": ("tfidf",), "bert": ("bert",)}
+COLORS = ["blue", "violet", "orange", "red", "gray"]  # une par Modèle, dans l'ordre du catalogue ; vert : Tag partagé
 EXAMPLES = [
     "How do I parse JSON in Python?",
     "How to center a div with CSS?",
@@ -42,8 +43,13 @@ def get_client(url: str) -> ApiClient:
 
 
 @st.cache_data(ttl=30, show_spinner="Connexion à l'API…")
-def get_health(url: str) -> dict:
-    return get_client(url).health()
+def get_catalog(url: str) -> dict[str, dict]:
+    """Catalogue des Modèles de l'API, par id, dans son ordre."""
+    return {m["id"]: m for m in get_client(url).models()}
+
+
+def model_title(info: dict) -> str:
+    return info["label"] + (" (recommandé)" if info["recommended"] else "")
 
 
 def badges(tags: list[dict], other: list[dict], color: str, show_confidence: bool) -> str:
@@ -54,10 +60,9 @@ def badges(tags: list[dict], other: list[dict], color: str, show_confidence: boo
     return " ".join(f":{'green' if t['tag'] in others else color}-badge[{label(t)}]" for t in tags)
 
 
-def reset_settings(tuned: dict) -> None:
-    for m, t in tuned.items():
-        if t is not None:
-            st.session_state[f"{m}_threshold"] = t
+def reset_settings(catalog: dict[str, dict]) -> None:
+    for m, info in catalog.items():
+        st.session_state[f"{m}_threshold"] = info["threshold"]
     st.session_state.top_k = DEFAULT_TOP_K
 
 
@@ -69,59 +74,57 @@ def add_example(text: str) -> None:
 st.set_page_config(page_title="Tagging de Questions Stack Overflow", page_icon="🏷️", layout="centered")
 st.title("Tagging de Questions :orange[Stack Overflow]")
 st.caption(
-    "Prédit les Tags d'une Question parmi les 50 plus fréquents, avec TF-IDF + Régression Logistique, "
-    "BERT fine-tuné, ou les deux (choix du Modèle dans la barre latérale)."
+    "Prédit les Tags d'une Question parmi les plus fréquents de Stack Overflow, avec un ou plusieurs "
+    "Modèles servis par l'API (choix dans la barre latérale)."
 )
 
 api_url = default_api_url(st.get_option("server.port"))
 # lien vers la doc pour le navigateur : relatif si l'API est servie avec l'app (serve.py)
 docs_url = f"{api_url.rstrip('/')}/docs" if os.environ.get("TAGGING_API_URL") else "/api/docs"
 try:
-    health = get_health(api_url)
+    catalog = get_catalog(api_url)
 except ApiError as e:
     st.error(f"{e}\n\nLancer l'app avec `streamlit run serve.py`, ou définir `TAGGING_API_URL`.")
     st.stop()
 client = get_client(api_url)
-bert_served = health["models"]["bert"]
-tuned = health["thresholds"]
+served = [m for m, info in catalog.items() if info["served"]]
+if not served:
+    st.error("L'API ne sert aucun Modèle (voir `TAGGING_MODELS`).")
+    st.stop()
+colors = {m: COLORS[i % len(COLORS)] for i, m in enumerate(catalog)}
 
-# Streamlit oublie la valeur d'un widget masqué : la réaffecter garde le seuil réglé quand on change de Modèle
-for key in ("tfidf_threshold", "bert_threshold"):
+# Streamlit oublie la valeur d'un widget masqué : la réaffecter garde le seuil réglé quand on change de Modèles
+for key in (f"{m}_threshold" for m in catalog):
     if key in st.session_state:
         st.session_state[key] = st.session_state[key]
 
 with st.sidebar:
-    st.header("Modèle")
-    st.session_state.setdefault("model", "both" if bert_served else "tfidf")
-    st.selectbox(
-        "Modèle à interroger", list(MODEL_LABELS), key="model",
-        format_func=lambda m: MODEL_LABELS[m] + ("" if bert_served or m == "tfidf" else " — indisponible ici"),
+    st.header("Modèles")
+    # par défaut tous les Modèles servis ; un Modèle retiré de l'API depuis la dernière visite est oublié
+    st.session_state.models = [m for m in st.session_state.get("models", served) if m in served]
+    st.multiselect(
+        "Modèles à interroger", served, key="models", format_func=lambda m: model_title(catalog[m]),
+        help="\n\n".join(f"**{catalog[m]['label']}** : {catalog[m]['description']}" for m in served),
     )
-    if st.session_state.model != "tfidf" and not bert_served:
-        st.warning(
-            "BERT n'est pas servi sur ce déploiement (limite de 512 Mo de RAM sur Render) : "
-            "seul TF-IDF + LR répond. Lancer l'app en local pour utiliser BERT."
-        )
-    # Modèles réellement affichés : BERT est retiré s'il n'est pas servi
-    models = tuple(m for m in MODEL_SETS[st.session_state.model] if m == "tfidf" or bert_served) or ("tfidf",)
+    unavailable = [catalog[m]["label"] for m in catalog if not catalog[m]["served"]]
+    if unavailable:
+        st.caption(f"Non servis sur ce déploiement (mémoire limitée) : {', '.join(unavailable)}. Lancer l'app en local pour en disposer.")
+    # dans l'ordre du catalogue, quel que soit l'ordre de sélection
+    models = tuple(m for m in served if m in st.session_state.models)
+    if not models:
+        st.warning("Choisir au moins un Modèle.")
 
     st.header("Affichage des Tags")
-    st.session_state.setdefault("tfidf_threshold", tuned["tfidf"])
-    if "tfidf" in models:
+    for m in models:
+        st.session_state.setdefault(f"{m}_threshold", catalog[m]["threshold"])
         st.slider(
-            "Seuil de confiance TF-IDF", 0.0, 1.0, step=0.01, key="tfidf_threshold",
-            help=f"Tags de probabilité ≥ seuil. Seuil réglé sur la validation : {tuned['tfidf']:.2f}.",
-        )
-    if "bert" in models:
-        st.session_state.setdefault("bert_threshold", tuned["bert"])
-        st.slider(
-            "Seuil de confiance BERT", 0.0, 1.0, step=0.01, key="bert_threshold",
-            help=f"Tags de probabilité ≥ seuil. Seuil réglé sur la validation : {tuned['bert']:.2f}.",
+            f"Seuil de confiance {catalog[m]['label']}", 0.0, 1.0, step=0.01, key=f"{m}_threshold",
+            help=f"Tags de probabilité ≥ seuil. Seuil réglé sur la validation : {catalog[m]['threshold']:.2f}.",
         )
     st.session_state.setdefault("top_k", DEFAULT_TOP_K)
     st.slider("Nombre maximum de Tags par Question", 1, MAX_TOP_K, step=1, key="top_k")
     st.toggle("Afficher la confiance", value=True, key="show_confidence")
-    st.button("Seuils réglés par défaut", on_click=reset_settings, args=(tuned,), width="stretch")
+    st.button("Seuils réglés par défaut", on_click=reset_settings, args=(catalog,), width="stretch")
     st.caption(
         "Le Tag le plus probable est toujours affiché, même sous le seuil : un Tagging n'est jamais vide. "
         "Les sliders filtrent les résultats déjà calculés, sans rappeler l'API."
@@ -191,7 +194,7 @@ elif submitted_file and uploaded is not None:
     st.session_state.results = {"csv": uploaded.getvalue(), "filename": uploaded.name, "from_file": True, "tags": {}, "ms": 0}
 
 results = st.session_state.get("results")
-if results:
+if results and models:
     # chaque Modèle est demandé une fois à l'API : changer de Modèle n'appelle que celui qui manque
     try:
         for m in models:
@@ -217,16 +220,14 @@ if results:
         help="Les Tags affichés, avec le seuil et le nombre maximum de Tags choisis.",
     )
 
-    both = len(models) == 2
-    if both:
-        st.caption(":green-badge[les deux Modèles] :blue-badge[TF-IDF seul] :violet-badge[BERT seul]")
-    widths = [5, 3, 3] if both else [5, 6]
-    titles = {"tfidf": "**TF-IDF + LR** _(recommandé)_", "bert": "**BERT**"}
-    colors = {"tfidf": "blue", "bert": "violet"}
+    several = len(models) > 1
+    if several:
+        st.caption(" ".join([":green-badge[plusieurs Modèles]", *(f":{colors[m]}-badge[{catalog[m]['label']} seul]" for m in models)]))
+    widths = [5, *[6 / len(models)] * len(models)]
     header = st.columns(widths)
     header[0].markdown("**Question**")
     for col, m in zip(header[1:], models):
-        col.markdown(titles[m])
+        col.markdown(f"**{catalog[m]['label']}**" + (" _(recommandé)_" if catalog[m]["recommended"] else ""))
     for i, q in enumerate(questions):
         st.divider()
         row = st.columns(widths)
